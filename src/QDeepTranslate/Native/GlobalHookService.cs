@@ -35,6 +35,9 @@ public sealed class GlobalHookService : IDisposable
     private Win32Api.POINT _lastClickUpPoint;
 
     private readonly int _ownProcessId = Environment.ProcessId;
+    private readonly Dictionary<uint, (string Name, long ExpireTick)> _processNameCache = new();
+
+    public bool SuspendHotkeys { get; set; }
 
     public event EventHandler? DoubleTapTriggered;
     public event EventHandler? TranslateHotkeyTriggered;
@@ -138,37 +141,40 @@ public sealed class GlobalHookService : IDisposable
                         _lastDoubleTapTickMs = 0;
                     }
 
-                    // 2. Standard customizable hotkeys
-                    if (_ocrSpec.IsValid && vk == _ocrSpec.VirtualKeyCode && _ocrSpec.MatchesModifiers(ctrl, alt, shift))
+                    // 2. Standard customizable hotkeys (suspended while recording hotkeys in Settings)
+                    if (!SuspendHotkeys)
                     {
-                        _dispatcher.BeginInvoke(() => OcrHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                        return new IntPtr(1);
-                    }
-
-                    if (_rewriteSpec.IsValid && vk == _rewriteSpec.VirtualKeyCode && _rewriteSpec.MatchesModifiers(ctrl, alt, shift))
-                    {
-                        if (!IsForegroundProcessExcluded())
+                        if (_ocrSpec.IsValid && vk == _ocrSpec.VirtualKeyCode && _ocrSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            _dispatcher.BeginInvoke(() => RewriteHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                            _dispatcher.BeginInvoke(() => OcrHotkeyTriggered?.Invoke(this, EventArgs.Empty));
                             return new IntPtr(1);
                         }
-                    }
 
-                    if (_replaceSpec.IsValid && vk == _replaceSpec.VirtualKeyCode && _replaceSpec.MatchesModifiers(ctrl, alt, shift))
-                    {
-                        if (!IsForegroundProcessExcluded())
+                        if (_rewriteSpec.IsValid && vk == _rewriteSpec.VirtualKeyCode && _rewriteSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            _dispatcher.BeginInvoke(() => ReplaceHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                            return new IntPtr(1);
+                            if (!IsForegroundProcessExcluded())
+                            {
+                                _dispatcher.BeginInvoke(() => RewriteHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                                return new IntPtr(1);
+                            }
                         }
-                    }
 
-                    if (_translateSpec.IsValid && vk == _translateSpec.VirtualKeyCode && _translateSpec.MatchesModifiers(ctrl, alt, shift))
-                    {
-                        if (!IsForegroundProcessExcluded())
+                        if (_replaceSpec.IsValid && vk == _replaceSpec.VirtualKeyCode && _replaceSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            _dispatcher.BeginInvoke(() => TranslateHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                            return new IntPtr(1);
+                            if (!IsForegroundProcessExcluded())
+                            {
+                                _dispatcher.BeginInvoke(() => ReplaceHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                                return new IntPtr(1);
+                            }
+                        }
+
+                        if (_translateSpec.IsValid && vk == _translateSpec.VirtualKeyCode && _translateSpec.MatchesModifiers(ctrl, alt, shift))
+                        {
+                            if (!IsForegroundProcessExcluded())
+                            {
+                                _dispatcher.BeginInvoke(() => TranslateHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                                return new IntPtr(1);
+                            }
                         }
                     }
                 }
@@ -236,14 +242,15 @@ public sealed class GlobalHookService : IDisposable
 
     private bool IsForegroundProcessExcluded()
     {
+        if (SuspendHotkeys) return true;
         if (_excludedProcesses.Count == 0) return false;
         try
         {
             var hwnd = Win32Api.GetForegroundWindow();
             if (hwnd == IntPtr.Zero) return false;
             Win32Api.GetWindowThreadProcessId(hwnd, out uint pid);
-            using var proc = Process.GetProcessById((int)pid);
-            return _excludedProcesses.Contains(proc.ProcessName);
+            if (pid == 0 || (int)pid == _ownProcessId) return false;
+            return _excludedProcesses.Contains(ResolveProcessNameFast(pid));
         }
         catch
         {
@@ -258,15 +265,27 @@ public sealed class GlobalHookService : IDisposable
             var hwnd = Win32Api.GetForegroundWindow();
             if (hwnd == IntPtr.Zero) return false;
             Win32Api.GetWindowThreadProcessId(hwnd, out uint pid);
-            if ((int)pid == _ownProcessId) return true;
+            if (pid == 0 || (int)pid == _ownProcessId) return true;
             if (_excludedProcesses.Count == 0) return false;
-            using var proc = Process.GetProcessById((int)pid);
-            return _excludedProcesses.Contains(proc.ProcessName);
+            return _excludedProcesses.Contains(ResolveProcessNameFast(pid));
         }
         catch
         {
             return false;
         }
+    }
+
+    private string ResolveProcessNameFast(uint pid)
+    {
+        long now = Environment.TickCount64;
+        if (_processNameCache.TryGetValue(pid, out var cached) && now < cached.ExpireTick)
+            return cached.Name;
+
+        using var proc = Process.GetProcessById((int)pid);
+        string name = proc.ProcessName;
+        if (_processNameCache.Count > 128) _processNameCache.Clear();
+        _processNameCache[pid] = (name, now + 10_000);
+        return name;
     }
 
     public void Dispose()

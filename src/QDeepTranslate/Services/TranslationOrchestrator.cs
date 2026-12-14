@@ -70,13 +70,10 @@ public sealed class TranslationOrchestrator
             : explicitTargetLang;
 
         var glossaryMatches = _glossary.FindMatches(sourceText);
-        string cacheKey = $"{engineName}|{sourceLang}|{targetLang}|v{_glossary.Version}|{sourceText}";
+        string cacheKey = $"{engineName}|{GetModelCacheSuffix(engineName)}|{sourceLang}|{targetLang}|v{_glossary.Version}|{sourceText}";
 
-        lock (_cacheLock)
-        {
-            if (_cache.TryGetValue(cacheKey, out var cached))
-                return cached;
-        }
+        if (TryGetCached(cacheKey, out var cached))
+            return cached;
 
         var request = new TranslationRequest
         {
@@ -132,13 +129,10 @@ public sealed class TranslationOrchestrator
 
         string langKey = string.IsNullOrWhiteSpace(targetLangOverride) ? "auto" : targetLangOverride.Trim().ToLowerInvariant();
         var glossaryMatches = _glossary.FindMatches(sourceText);
-        string cacheKey = $"write|{style}|{langKey}|v{_glossary.Version}|{sourceText}";
+        string cacheKey = $"write|{GetModelCacheSuffix("AI")}|{style}|{langKey}|v{_glossary.Version}|{sourceText}";
 
-        lock (_cacheLock)
-        {
-            if (_cache.TryGetValue(cacheKey, out var cached))
-                return cached;
-        }
+        if (TryGetCached(cacheKey, out var cached))
+            return cached;
 
         var result = await _aiEngine.RewriteAsync(sourceText, style, glossaryMatches, targetLangOverride, ct);
         if (result.Success)
@@ -147,19 +141,58 @@ public sealed class TranslationOrchestrator
         return result;
     }
 
+    private string GetModelCacheSuffix(string engineName)
+    {
+        if (!string.Equals(engineName, "AI", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(engineName, "Gemini", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(engineName, "OpenAI", StringComparison.OrdinalIgnoreCase))
+        {
+            return "-";
+        }
+
+        string provider = string.Equals(engineName, "Gemini", StringComparison.OrdinalIgnoreCase) ? "Gemini"
+            : string.Equals(engineName, "OpenAI", StringComparison.OrdinalIgnoreCase) ? "OpenAI"
+            : _settings.Current.AiProvider;
+
+        string model = string.Equals(provider, "OpenAI", StringComparison.OrdinalIgnoreCase)
+            ? _settings.Current.OpenAIModel
+            : _settings.Current.GeminiModel;
+
+        return $"{provider}:{model}";
+    }
+
+    private bool TryGetCached(string cacheKey, out TranslationResult result)
+    {
+        lock (_cacheLock)
+        {
+            if (_cache.TryGetValue(cacheKey, out result!))
+            {
+                _cacheOrder.Remove(cacheKey);
+                _cacheOrder.AddLast(cacheKey);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void AddToCache(string cacheKey, TranslationResult result)
     {
         lock (_cacheLock)
         {
-            if (!_cache.ContainsKey(cacheKey))
+            if (_cache.ContainsKey(cacheKey))
             {
                 _cache[cacheKey] = result;
+                _cacheOrder.Remove(cacheKey);
                 _cacheOrder.AddLast(cacheKey);
-                while (_cacheOrder.Count > MaxCacheEntries && _cacheOrder.First != null)
-                {
-                    _cache.Remove(_cacheOrder.First.Value);
-                    _cacheOrder.RemoveFirst();
-                }
+                return;
+            }
+
+            _cache[cacheKey] = result;
+            _cacheOrder.AddLast(cacheKey);
+            while (_cacheOrder.Count > MaxCacheEntries && _cacheOrder.First != null)
+            {
+                _cache.Remove(_cacheOrder.First.Value);
+                _cacheOrder.RemoveFirst();
             }
         }
     }

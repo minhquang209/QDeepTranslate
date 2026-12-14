@@ -60,6 +60,30 @@ public sealed class GlossaryServiceTests : IDisposable
         Assert.Equal("Air Handling Unit", multiMatch[0].Source);
     }
 
+    [Fact]
+    public void MatchesBidirectionallyFromVietnameseToEnglish_AndAddsPersistedTerm()
+    {
+        var xlsxPath = Path.Combine(_tempDir, "glossary.xlsx");
+        MiniExcel.SaveAs(xlsxPath, new[]
+        {
+            new { Source = "Smoke Exhaust", Target = "Hệ thống hút khói", Note = "PCCC" },
+            new { Source = "Cleanroom", Target = "Phòng sạch", Note = "Cleanroom" }
+        });
+
+        using var svc = new GlossaryService(_tempDir, "glossary.xlsx", watchForChanges: false);
+
+        var revMatches = svc.FindMatches("Kiểm tra Hệ thống hút khói của Phòng sạch tầng 2.");
+        Assert.Contains(revMatches, m => m.Source == "Hệ thống hút khói" && m.Target == "Smoke Exhaust");
+        Assert.Contains(revMatches, m => m.Source == "Phòng sạch" && m.Target == "Cleanroom");
+
+        bool added = svc.AddOrUpdateEntry("VRF", "Điều hòa trung tâm VRF", "HVAC");
+        Assert.True(added);
+
+        using var reloaded = new GlossaryService(_tempDir, "glossary.xlsx", watchForChanges: false);
+        var forwardAfterAdd = reloaded.FindMatches("Verify VRF outdoor unit.");
+        Assert.Contains(forwardAfterAdd, m => m.Source == "VRF" && m.Target == "Điều hòa trung tâm VRF");
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_tempDir, recursive: true); } catch { }

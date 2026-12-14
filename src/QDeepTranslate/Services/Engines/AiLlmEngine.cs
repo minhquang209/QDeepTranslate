@@ -10,6 +10,7 @@ public sealed class AiLlmEngine : ITranslationEngine
 {
     private readonly HttpClient _http;
     private readonly SettingsService _settings;
+    private string? _cachedWorkingGeminiModel;
 
     public string Name => "AI";
     public string DisplayName => "AI";
@@ -184,22 +185,31 @@ public sealed class AiLlmEngine : ITranslationEngine
         {
             var jsonPayload = JsonSerializer.Serialize(body);
             string configured = _settings.Current.GeminiModel?.Trim() ?? "auto";
+            bool isAutoModel = string.IsNullOrWhiteSpace(configured) || string.Equals(configured, "auto", StringComparison.OrdinalIgnoreCase);
 
             var candidates = new List<string>();
-            if (!string.IsNullOrWhiteSpace(configured) && !string.Equals(configured, "auto", StringComparison.OrdinalIgnoreCase))
+            if (!isAutoModel)
             {
                 candidates.Add(configured);
             }
             else
             {
+                if (!string.IsNullOrWhiteSpace(_cachedWorkingGeminiModel))
+                    candidates.Add(_cachedWorkingGeminiModel);
+
                 using var listCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 listCts.CancelAfter(TimeSpan.FromSeconds(5));
                 var discovered = await GeminiModelResolver.GetRankedCandidatesAsync(_http, apiKey, ct: listCts.Token);
-                candidates.AddRange(discovered.Take(5));
+                foreach (var d in discovered.Take(5))
+                {
+                    if (!candidates.Contains(d, StringComparer.OrdinalIgnoreCase))
+                        candidates.Add(d);
+                }
             }
 
             TranslationResult? lastFailure = null;
             bool expandedFallback = false;
+            bool explicitModelDeprecated = false;
 
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -226,7 +236,9 @@ public sealed class AiLlmEngine : ITranslationEngine
 
                 if (okResult != null)
                 {
-                    if (!string.Equals(_settings.Current.GeminiModel, model, StringComparison.OrdinalIgnoreCase))
+                    _cachedWorkingGeminiModel = model;
+                    if (!isAutoModel && explicitModelDeprecated &&
+                        !string.Equals(_settings.Current.GeminiModel, model, StringComparison.OrdinalIgnoreCase))
                     {
                         _settings.Current.GeminiModel = model;
                         _settings.Save(_settings.Current);
@@ -242,10 +254,14 @@ public sealed class AiLlmEngine : ITranslationEngine
                     ErrorMessage = $"Gemini HTTP {statusCode}: {ExtractGeminiError(rawError)}"
                 };
 
-                bool shouldFallback = statusCode is 404 or 408 or 500 or 503 ||
+                bool isDeprecatedOrMissing = statusCode == 404 ||
                     (statusCode == 400 && (rawError.Contains("not found", StringComparison.OrdinalIgnoreCase) ||
                                            rawError.Contains("no longer available", StringComparison.OrdinalIgnoreCase) ||
                                            rawError.Contains("deprecated", StringComparison.OrdinalIgnoreCase)));
+                if (i == 0 && !isAutoModel && isDeprecatedOrMissing)
+                    explicitModelDeprecated = true;
+
+                bool shouldFallback = isDeprecatedOrMissing || statusCode is 408 or 500 or 503;
 
                 if (shouldFallback && !expandedFallback)
                 {
@@ -458,6 +474,10 @@ public sealed class AiLlmEngine : ITranslationEngine
                 MatchedGlossary = glossary
             };
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return new TranslationResult
@@ -555,11 +575,29 @@ public sealed class AiLlmEngine : ITranslationEngine
 
     private static string BuildVisionPrompt(string targetLang, IReadOnlyList<GlossaryEntry> glossaryHint)
     {
+        string normalizedTarget = string.IsNullOrWhiteSpace(targetLang) ? "vi" : targetLang.Trim().ToLowerInvariant();
         var sb = new StringBuilder();
         sb.Append("Read ALL text visible in this image accurately (supporting Vietnamese diacritics, English, Japanese, Chinese, mixed-language UI/documents, and rotated CAD labels). ");
         sb.Append("Then translate the extracted text:\n");
-        sb.Append("- If the extracted text is purely Vietnamese -> translate cleanly into English.\n");
-        sb.Append("- If the extracted text is English, Japanese, Chinese, or MIXED Vietnamese + English/Japanese -> translate/unify the entire text cleanly into natural Vietnamese.\n");
+
+        if (normalizedTarget == "en")
+        {
+            sb.Append("- Translate the extracted text cleanly and accurately into English (preserving technical units, numbers, and equipment tags).\n");
+        }
+        else if (normalizedTarget == "ja")
+        {
+            sb.Append("- Translate the extracted text cleanly and accurately into Japanese (preserving technical units, numbers, and equipment tags).\n");
+        }
+        else if (normalizedTarget == "zh")
+        {
+            sb.Append("- Translate the extracted text cleanly and accurately into Simplified Chinese (preserving technical units, numbers, and equipment tags).\n");
+        }
+        else
+        {
+            sb.Append("- If the extracted text is purely Vietnamese -> translate cleanly into English.\n");
+            sb.Append("- If the extracted text is English, Japanese, Chinese, or MIXED Vietnamese + English/Japanese -> translate/unify the entire text cleanly into natural Vietnamese.\n");
+        }
+
         sb.Append("Output strictly in this exact format without markdown fences:\n<<<OCR>>>\n<exact extracted text>\n<<<TRANSLATION>>>\n<clean translation>");
 
         if (glossaryHint.Count > 0)

@@ -20,12 +20,14 @@ public partial class SettingsWindow : Window
     private readonly GlossaryService _glossary;
     private readonly WindowsOcrService _ocrService;
     private UpdateCheckResult? _lastUpdateResult;
+    private bool _suppressThemePreview;
 
     public event EventHandler? ExitForUpdateRequested;
 
     public SettingsWindow(SettingsService settings, GlossaryService glossary, WindowsOcrService ocrService)
     {
         InitializeComponent();
+        Title = $"Cài đặt {AppInfo.AppName} v{AppInfo.CurrentVersion}";
         _settings = settings;
         _glossary = glossary;
         _ocrService = ocrService;
@@ -96,7 +98,13 @@ public partial class SettingsWindow : Window
 
         RefreshGlossaryInfo();
 
+        _suppressThemePreview = true;
         SelectComboByTag(CmbTheme, s.Theme);
+        _suppressThemePreview = false;
+        ApplyTheme(s.Theme);
+
+        SelectComboByTag(CmbPrimaryLang, s.PrimaryTargetLanguage);
+        SelectComboByTag(CmbSecondaryLang, s.SecondaryTargetLanguage);
         SelectComboByTag(CmbCloseAction, s.CloseButtonAction);
         TxtFontSize.Text = s.PopupFontSize.ToString("0.#");
         ChkShowSourcePreview.IsChecked = s.ShowSourcePreview;
@@ -172,6 +180,76 @@ public partial class SettingsWindow : Window
         catch (Exception ex)
         {
             System.Windows.MessageBox.Show($"Không mở được file Glossary: {ex.Message}", "QDeepTranslate");
+        }
+    }
+
+    private void CmbTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressThemePreview) return;
+        if (CmbTheme.SelectedItem is ComboBoxItem item && item.Tag is string theme)
+            ApplyTheme(theme);
+    }
+
+    public void ApplyTheme(string? theme)
+    {
+        bool dark = string.Equals(theme, "Dark", StringComparison.OrdinalIgnoreCase);
+        if (dark)
+        {
+            Resources["WinBg"] = BrushFromRgb(15, 23, 42);
+            Resources["CardBg"] = BrushFromRgb(30, 41, 59);
+            Resources["SubCardBg"] = BrushFromRgb(15, 23, 42);
+            Resources["BorderClr"] = BrushFromRgb(71, 85, 105);
+            Resources["SubBorderClr"] = BrushFromRgb(51, 65, 85);
+            Resources["TextPrimary"] = BrushFromRgb(241, 245, 249);
+            Resources["TextMuted"] = BrushFromRgb(148, 163, 184);
+            Resources["InputBg"] = BrushFromRgb(15, 23, 42);
+            Resources["BtnBg"] = BrushFromRgb(51, 65, 85);
+            Resources["BtnFg"] = BrushFromRgb(241, 245, 249);
+        }
+        else
+        {
+            Resources["WinBg"] = BrushFromRgb(248, 250, 252);
+            Resources["CardBg"] = System.Windows.Media.Brushes.White;
+            Resources["SubCardBg"] = BrushFromRgb(248, 250, 252);
+            Resources["BorderClr"] = BrushFromRgb(203, 213, 225);
+            Resources["SubBorderClr"] = BrushFromRgb(226, 232, 240);
+            Resources["TextPrimary"] = BrushFromRgb(15, 23, 42);
+            Resources["TextMuted"] = BrushFromRgb(71, 85, 105);
+            Resources["InputBg"] = System.Windows.Media.Brushes.White;
+            Resources["BtnBg"] = BrushFromRgb(241, 245, 249);
+            Resources["BtnFg"] = BrushFromRgb(15, 23, 42);
+        }
+    }
+
+    private static SolidColorBrush BrushFromRgb(byte r, byte g, byte b) =>
+        new(System.Windows.Media.Color.FromRgb(r, g, b));
+
+    private void BtnAddGlossaryTerm_Click(object sender, RoutedEventArgs e)
+    {
+        string src = TxtNewTermSource.Text.Trim();
+        string tgt = TxtNewTermTarget.Text.Trim();
+        string note = TxtNewTermNote.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(src) || string.IsNullOrWhiteSpace(tgt))
+        {
+            TxtQuickAddHint.Foreground = BrushFromRgb(220, 38, 38);
+            TxtQuickAddHint.Text = "Vui lòng nhập cả Từ gốc và Nghĩa dịch trước khi thêm.";
+            return;
+        }
+
+        if (_glossary.AddOrUpdateEntry(src, tgt, note))
+        {
+            RefreshGlossaryInfo();
+            TxtNewTermSource.Clear();
+            TxtNewTermTarget.Clear();
+            TxtNewTermNote.Clear();
+            TxtQuickAddHint.Foreground = BrushFromRgb(22, 163, 74);
+            TxtQuickAddHint.Text = $"Đã lưu \"{src} → {tgt}\" vào từ điển 2 chiều.";
+        }
+        else
+        {
+            TxtQuickAddHint.Foreground = BrushFromRgb(220, 38, 38);
+            TxtQuickAddHint.Text = "Không ghi được file (nếu Excel đang giữ khóa, hãy đóng hoặc lưu bằng Excel).";
         }
     }
 
@@ -252,10 +330,25 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        if (!int.TryParse(TxtDoubleTapThreshold.Text.Trim(), out int thr) || thr < 150 || thr > 1200)
+        {
+            System.Windows.MessageBox.Show("Độ trễ bấm đúp phải là số nguyên từ 150 đến 1200 ms.", "QDeepTranslate");
+            return;
+        }
+        if (!int.TryParse(TxtAutoHideMs.Text.Trim(), out int hideMs) || hideMs < 800 || hideMs > 10000)
+        {
+            System.Windows.MessageBox.Show("Thời gian tự ẩn icon nổi phải từ 800 đến 10000 ms.", "QDeepTranslate");
+            return;
+        }
+        if (!double.TryParse(TxtFontSize.Text.Trim(), out double fs) || fs < 11 || fs > 26)
+        {
+            System.Windows.MessageBox.Show("Cỡ chữ kết quả dịch phải từ 11 đến 26.", "QDeepTranslate");
+            return;
+        }
+
         s.EnableDoubleCtrlC = ChkEnableDoubleTap.IsChecked == true;
         s.DoubleTapHotkey = TxtDoubleTapHotkey.Text.Trim();
-        if (int.TryParse(TxtDoubleTapThreshold.Text, out int thr))
-            s.DoubleCtrlCThresholdMs = Math.Clamp(thr, 150, 1200);
+        s.DoubleCtrlCThresholdMs = thr;
 
         s.TranslateHotkey = TxtTranslateHotkey.Text.Trim();
         s.ReplaceHotkey = TxtReplaceHotkey.Text.Trim();
@@ -263,8 +356,7 @@ public partial class SettingsWindow : Window
         s.RewriteHotkey = TxtRewriteHotkey.Text.Trim();
 
         s.EnableMouseSelectionIcon = ChkMouseSelectionIcon.IsChecked == true;
-        if (int.TryParse(TxtAutoHideMs.Text, out int hideMs))
-            s.MouseIconAutoHideMs = Math.Clamp(hideMs, 800, 10000);
+        s.MouseIconAutoHideMs = hideMs;
 
         if (CmbActiveEngine.SelectedItem is ComboBoxItem engItem)
             s.ActiveEngine = engItem.Tag?.ToString() ?? "Google";
@@ -297,10 +389,13 @@ public partial class SettingsWindow : Window
 
         if (CmbTheme.SelectedItem is ComboBoxItem themeItem)
             s.Theme = themeItem.Tag?.ToString() ?? "Light";
+        if (CmbPrimaryLang.SelectedItem is ComboBoxItem primItem)
+            s.PrimaryTargetLanguage = primItem.Tag?.ToString() ?? "vi";
+        if (CmbSecondaryLang.SelectedItem is ComboBoxItem secItem)
+            s.SecondaryTargetLanguage = secItem.Tag?.ToString() ?? "en";
         if (CmbCloseAction.SelectedItem is ComboBoxItem closeItem)
             s.CloseButtonAction = closeItem.Tag?.ToString() ?? "HideToTray";
-        if (double.TryParse(TxtFontSize.Text, out double fs))
-            s.PopupFontSize = Math.Clamp(fs, 11, 22);
+        s.PopupFontSize = Math.Round(fs, 1);
         s.ShowSourcePreview = ChkShowSourcePreview.IsChecked == true;
         s.AutoCheckUpdates = ChkAutoCheckUpdates.IsChecked == true;
 

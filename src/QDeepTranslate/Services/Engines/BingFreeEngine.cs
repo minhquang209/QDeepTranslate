@@ -102,6 +102,10 @@ public sealed class BingFreeEngine : ITranslationEngine
                 ErrorMessage = "Không thể kết nối Bing Translate."
             };
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return new TranslationResult

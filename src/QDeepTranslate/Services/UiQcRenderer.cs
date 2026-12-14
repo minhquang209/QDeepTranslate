@@ -79,21 +79,24 @@ public static class UiQcRenderer
                 RenderAndRecord(popup, Path.Combine(outputDirectory, "02_Popup_Write_Diff_Light.png"), dpi, "#E2E8F0", manifestLines);
             }
 
-            // 3. Popup Dark Mode + Missing Key CTA
+            // 3. Popup Dark Mode + Missing Key CTA + Dark Glossary Strip
             {
                 settings.Current.Theme = "Dark";
                 var popup = new TranslationPopupWindow(orchestrator, settings, clipboard);
+                var src = "Inspect Smoke Exhaust damper interlock before commissioning.";
+                var matched = glossary.FindMatches(src);
                 popup.LoadQcDemoState(
                     isWriteMode: false,
                     showDiff: false,
-                    sourceText: "Inspect Smoke Exhaust damper interlock before commissioning.",
+                    sourceText: src,
                     result: new TranslationResult
                     {
                         Success = false,
                         EngineUsed = "AI",
                         DetectedSourceLanguage = "en",
                         TargetLanguage = "vi",
-                        ErrorMessage = "Chưa nhập Gemini hoặc OpenAI API Key trong Cài đặt."
+                        ErrorMessage = "Chưa nhập Gemini hoặc OpenAI API Key trong Cài đặt.",
+                        MatchedGlossary = matched
                     });
                 RenderAndRecord(popup, Path.Combine(outputDirectory, "03_Popup_Dark_MissingKey.png"), dpi, "#020617", manifestLines);
             }
@@ -149,6 +152,36 @@ public static class UiQcRenderer
                         MatchedGlossary = matched
                     });
                 RenderAndRecord(widePopup, Path.Combine(outputDirectory, "09_Popup_Resized_Wide_Light.png"), dpi, "#E2E8F0", manifestLines);
+            }
+
+            // 11. Long Bilingual Text (Dark) verifying auto-expand without scrollbars & GridSplitter divider
+            {
+                settings.Current.Theme = "Dark";
+                var longPopup = new TranslationPopupWindow(orchestrator, settings, clipboard);
+                var src = "Sang Câu 4 (Câu cuối — Đánh mã phân đoạn IM và mã địa chỉ Node L1-001..L1-137): Vì đã chốt tuyển FACP-01 đặt tại 2058 và 1 Loop duy nhất cho 2F, bạn muốn xử lý mã Node ngay trong Part 2B theo cách nào? (Lưu ý: ngay sau khi chốt câu này, bước đầu tiên mình sẽ ẩn toàn bộ lớp Không in (Plot=NO) trên Live CAD để mặt bằng thoáng sạch trước khi vẽ dây Part 2B.)";
+                var dst = "Go to Question 4 (Last sentence — Enter IM segment code and Node address code L1-001..L1-137): Since you have locked position FACP-01 at 2058 and 1 unique Loop for 2F, how do you want to handle the Node code right in Part 2B? (Note: right after finishing this sentence, the first step is to hide the entire Do Not Print layer (Plot=NO) on Live CAD so that the surface is clear and clean before drawing Part 2B.)";
+                longPopup.LoadQcDemoState(
+                    isWriteMode: false,
+                    showDiff: false,
+                    sourceText: src,
+                    overrideWidth: null,
+                    result: new TranslationResult
+                    {
+                        Success = true,
+                        EngineUsed = "Google",
+                        DetectedSourceLanguage = "vi",
+                        TargetLanguage = "en",
+                        TranslatedText = dst
+                    });
+                RenderAndRecord(longPopup, Path.Combine(outputDirectory, "11_Popup_LongText_NoScroll_Dark.png"), dpi, "#020617", manifestLines);
+            }
+
+            // 12. Settings Window Dark Mode (Tab 4)
+            {
+                settings.Current.Theme = "Dark";
+                var darkSettings = new SettingsWindow(settings, glossary, ocrService);
+                darkSettings.SelectTab(3);
+                RenderAndRecord(darkSettings, Path.Combine(outputDirectory, "12_Settings_Tab4_Dark.png"), dpi, "#0F172A", manifestLines);
             }
 
             File.WriteAllLines(Path.Combine(outputDirectory, "qc_manifest.txt"), manifestLines);

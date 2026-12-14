@@ -36,4 +36,31 @@ public sealed class ResponsiveTypographyTests
         Assert.Equal(22.0, zoomed.ResultFontSize);
         Assert.Equal(20.5, zoomed.SourceFontSize);
     }
+
+    [Fact]
+    public void KeepsBaseFontConstantWhenAutoExpandedWithoutWidthScaling()
+    {
+        var autoExpanded = ResponsiveTypography.Compute(13.5, 680, scaleWithWidth: false);
+        Assert.Equal(13.5, autoExpanded.ResultFontSize);
+        Assert.Equal(12.0, autoExpanded.SourceFontSize);
+
+        var manualWide = ResponsiveTypography.Compute(13.5, 680, scaleWithWidth: true);
+        Assert.True(manualWide.ResultFontSize > 13.5);
+    }
+
+    [Fact]
+    public void ComputeAutoPopupWidthExpandsForLongTextAndRespectsMonitorWorkWidth()
+    {
+        double shortW = ResponsiveTypography.ComputeAutoPopupWidth(460, 80, 90, 1440);
+        Assert.Equal(460, shortW);
+
+        double medW = ResponsiveTypography.ComputeAutoPopupWidth(460, 320, 350, 1440);
+        Assert.InRange(medW, 560, 700);
+
+        double longW = ResponsiveTypography.ComputeAutoPopupWidth(460, 600, 650, 1440);
+        Assert.Equal(700, longW);
+
+        double narrowMonitorW = ResponsiveTypography.ComputeAutoPopupWidth(460, 600, 650, 900);
+        Assert.Equal(648, narrowMonitorW); // 900 * 0.72
+    }
 }

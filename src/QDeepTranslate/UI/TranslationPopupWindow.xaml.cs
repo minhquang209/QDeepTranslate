@@ -27,11 +27,17 @@ public partial class TranslationPopupWindow : Window
     private bool _isPinned;
     private bool _suppressComboEvent;
     private bool _manuallyResizedHeight;
+    private bool _manuallyResizedWidth;
+    private bool _manuallyResizedSplitter;
+    private bool _userDraggedWindow;
+    private bool _manualTargetLangOverride;
+    private bool _showCleanWriteText;
     private PhysicalPoint _anchorPoint;
     private CancellationTokenSource? _activeCts;
 
     public event EventHandler? OpenApiSettingsRequested;
     public event EventHandler? ExitAppRequested;
+    public event EventHandler? PopupHidden;
 
     public TranslationPopupWindow(
         TranslationOrchestrator orchestrator,
@@ -51,6 +57,8 @@ public partial class TranslationPopupWindow : Window
         bool focusInput = false)
     {
         _isWriteMode = false;
+        _userDraggedWindow = false;
+        _manualTargetLangOverride = false;
         _anchorPoint = anchorPoint;
         _currentSourceText = sourceText ?? string.Empty;
         _currentEngine = string.IsNullOrWhiteSpace(explicitEngine)
@@ -73,9 +81,7 @@ public partial class TranslationPopupWindow : Window
         UpdateModeUi();
 
         TxtSourcePreview.Text = _currentSourceText;
-        SourcePreviewBorder.Visibility = (_settings.Current.ShowSourcePreview || focusInput)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        SetSourcePanelVisibility(_settings.Current.ShowSourcePreview || focusInput);
 
         GlossaryStripBorder.Visibility = Visibility.Collapsed;
 
@@ -106,6 +112,8 @@ public partial class TranslationPopupWindow : Window
         bool focusInput = false)
     {
         _isWriteMode = true;
+        _userDraggedWindow = false;
+        _showCleanWriteText = false;
         _currentEngine = "Write";
         _currentWriteTargetLang = "auto";
         _currentWriteStyle = string.IsNullOrWhiteSpace(_settings.Current.DefaultRewriteStyle)
@@ -121,9 +129,7 @@ public partial class TranslationPopupWindow : Window
         UpdateModeUi();
 
         TxtSourcePreview.Text = _currentSourceText;
-        SourcePreviewBorder.Visibility = (_settings.Current.ShowSourcePreview || focusInput)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        SetSourcePanelVisibility(_settings.Current.ShowSourcePreview || focusInput);
         GlossaryStripBorder.Visibility = Visibility.Collapsed;
 
         ShowAtAnchor();
@@ -153,6 +159,7 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint)
     {
         _isWriteMode = false;
+        _userDraggedWindow = false;
         _anchorPoint = anchorPoint;
         _currentSourceText = sourceText;
         _currentEngine = string.IsNullOrWhiteSpace(result.EngineUsed) ? "AI" : result.EngineUsed;
@@ -165,9 +172,41 @@ public partial class TranslationPopupWindow : Window
         UpdateModeUi();
 
         TxtSourcePreview.Text = sourceText;
-        SourcePreviewBorder.Visibility = _settings.Current.ShowSourcePreview ? Visibility.Visible : Visibility.Collapsed;
+        SetSourcePanelVisibility(_settings.Current.ShowSourcePreview);
 
         ApplyResult(result);
+        ShowAtAnchor();
+    }
+
+    public void ShowLoadingState(
+        string sourceLabel,
+        string loadingMessage,
+        PhysicalPoint anchorPoint,
+        string engineTag = "AI")
+    {
+        _isWriteMode = false;
+        _userDraggedWindow = false;
+        _anchorPoint = anchorPoint;
+        _currentSourceText = sourceLabel;
+        _currentEngine = engineTag;
+        _lastCleanResultText = string.Empty;
+        _lastResultSuccess = false;
+
+        ResetPopupDimensionsForNewContent();
+        ApplyThemeAndFonts();
+        SetTargetLangCombo(_currentTargetLang);
+        UpdateModeUi();
+
+        TxtSourcePreview.Text = sourceLabel;
+        SetSourcePanelVisibility(_settings.Current.ShowSourcePreview);
+        GlossaryStripBorder.Visibility = Visibility.Collapsed;
+        BtnOpenApiSettings.Visibility = Visibility.Collapsed;
+
+        TxtLoading.Text = loadingMessage;
+        TxtLoading.Visibility = Visibility.Visible;
+        TxtResult.Visibility = Visibility.Collapsed;
+        DiffScrollViewer.Visibility = Visibility.Collapsed;
+
         ShowAtAnchor();
     }
 
@@ -184,33 +223,81 @@ public partial class TranslationPopupWindow : Window
         _currentWriteStyle = writeStyle;
         _currentEngine = isWriteMode ? "Write" : (string.IsNullOrWhiteSpace(result.EngineUsed) ? "Google" : result.EngineUsed);
         _currentTargetLang = string.IsNullOrWhiteSpace(result.TargetLanguage) ? "vi" : result.TargetLanguage;
+
+        ResetPopupDimensionsForNewContent();
         if (overrideWidth.HasValue)
+        {
+            _manuallyResizedWidth = true;
             Width = overrideWidth.Value;
+        }
 
         ApplyThemeAndFonts();
         SetTargetLangCombo(_currentTargetLang);
         UpdateModeUi();
 
         TxtSourcePreview.Text = sourceText;
-        SourcePreviewBorder.Visibility = Visibility.Visible;
+        SetSourcePanelVisibility(true);
         ApplyResult(result);
+    }
+
+    private void SetSourcePanelVisibility(bool visible)
+    {
+        var vis = visible ? Visibility.Visible : Visibility.Collapsed;
+        SourcePreviewBorder.Visibility = vis;
+        SourceResultSplitter.Visibility = vis;
+        SourceRow.MinHeight = visible ? 32 : 0;
+        if (!visible)
+        {
+            SourceRow.Height = GridLength.Auto;
+            SourceRow.MaxHeight = double.PositiveInfinity;
+        }
     }
 
     private void ResetPopupDimensionsForNewContent()
     {
-        Width = Math.Clamp(_settings.Current.PopupWidth, 350, 900);
         _manuallyResizedHeight = false;
+        _manuallyResizedWidth = false;
+        _manuallyResizedSplitter = false;
         SizeToContent = SizeToContent.Height;
         Height = double.NaN;
+        SourceRow.Height = GridLength.Auto;
+        Width = Math.Clamp(_settings.Current.PopupWidth, 350, 900);
+        ApplyAutoBoundsForCurrentContent(sourceLength: _currentSourceText.Length, resultLength: 0);
+        ApplyResponsiveTypography();
+    }
+
+    private void ApplyAutoBoundsForCurrentContent(int sourceLength, int resultLength)
+    {
+        var mon = MonitorDpiHelper.GetMonitorAtPhysicalPoint(_anchorPoint.X, _anchorPoint.Y);
+        double workW = mon.WorkArea.Width / mon.DpiScale;
+        double workH = mon.WorkArea.Height / mon.DpiScale;
+
+        MaxWidth = Math.Max(480, workW * 0.88);
+        if (!_manuallyResizedHeight)
+            MaxHeight = Math.Max(320, workH * 0.78);
+
+        if (!_manuallyResizedSplitter && SourcePreviewBorder.Visibility == Visibility.Visible)
+        {
+            SourceRow.Height = GridLength.Auto;
+            SourceRow.MaxHeight = Math.Max(140, workH * 0.36);
+        }
+
+        if (!_manuallyResizedWidth)
+        {
+            double autoW = ResponsiveTypography.ComputeAutoPopupWidth(
+                _settings.Current.PopupWidth,
+                sourceLength,
+                resultLength,
+                workW);
+            Width = Math.Clamp(autoW, MinWidth, MaxWidth);
+        }
+
         ApplyResponsiveTypography();
     }
 
     private void ShowAtAnchor()
     {
-        var mon = MonitorDpiHelper.GetMonitorAtPhysicalPoint(_anchorPoint.X, _anchorPoint.Y);
-        MaxWidth = Math.Max(480, (mon.WorkArea.Width / mon.DpiScale) * 0.88);
-        if (!_manuallyResizedHeight)
-            MaxHeight = Math.Max(260, (mon.WorkArea.Height / mon.DpiScale) * 0.60);
+        ApplyAutoBoundsForCurrentContent(_currentSourceText.Length, _lastCleanResultText.Length);
 
         if (!IsVisible)
         {
@@ -310,6 +397,7 @@ public partial class TranslationPopupWindow : Window
     private void RepositionAfterContentUpdate()
     {
         UpdateLayout();
+        if (_userDraggedWindow) return;
         MonitorDpiHelper.PositionWindowAtPhysicalPoint(
             this,
             _anchorPoint.X,
@@ -346,6 +434,7 @@ public partial class TranslationPopupWindow : Window
             : Visibility.Collapsed;
 
         RenderResultBody();
+        ApplyAutoBoundsForCurrentContent(_currentSourceText.Length, _lastCleanResultText.Length);
 
         if (res.MatchedGlossary.Count > 0)
         {
@@ -361,7 +450,7 @@ public partial class TranslationPopupWindow : Window
 
     private void RenderResultBody()
     {
-        if (_isWriteMode && _lastResultSuccess && !string.IsNullOrEmpty(_lastCleanResultText))
+        if (_isWriteMode && _lastResultSuccess && !string.IsNullOrEmpty(_lastCleanResultText) && !_showCleanWriteText)
         {
             TxtResult.Visibility = Visibility.Collapsed;
             DiffScrollViewer.Visibility = Visibility.Visible;
@@ -419,7 +508,8 @@ public partial class TranslationPopupWindow : Window
 
     private void ApplyResponsiveTypography()
     {
-        var m = ResponsiveTypography.Compute(_settings.Current.PopupFontSize, Width);
+        bool scaleWithWidth = _manuallyResizedWidth || Width < ResponsiveTypography.DefaultPopupWidth;
+        var m = ResponsiveTypography.Compute(_settings.Current.PopupFontSize, Width, scaleWithWidth);
         TxtResult.FontSize = m.ResultFontSize;
         TxtDiffResult.FontSize = m.ResultFontSize;
         TxtDiffResult.LineHeight = m.DiffLineHeight;
@@ -439,15 +529,22 @@ public partial class TranslationPopupWindow : Window
             HeaderBorder.BorderBrush = BrushFromRgb(51, 65, 85);
             RewriteBarBorder.Background = BrushFromRgb(15, 23, 42);
             RewriteBarBorder.BorderBrush = BrushFromRgb(51, 65, 85);
-            SourcePreviewBorder.BorderBrush = BrushFromRgb(51, 65, 85);
+            SourceResultSplitter.BorderBrush = BrushFromRgb(51, 65, 85);
+            SourceResultSplitter.Foreground = BrushFromRgb(71, 85, 105);
             GlossaryStripBorder.Background = BrushFromRgb(15, 23, 42);
             GlossaryStripBorder.BorderBrush = BrushFromRgb(51, 65, 85);
 
             var fg = BrushFromRgb(241, 245, 249);
             TxtResult.Foreground = fg;
+            TxtResult.CaretBrush = fg;
             TxtDiffResult.Foreground = fg;
+            TxtLoading.Foreground = BrushFromRgb(148, 163, 184);
+            TxtGlossaryHeader.Foreground = BrushFromRgb(148, 163, 184);
             TxtSourcePreview.Foreground = BrushFromRgb(203, 213, 225);
+            TxtSourcePreview.CaretBrush = fg;
             TxtSourceLangBadge.Foreground = fg;
+            Resources["GlossaryChipBg"] = BrushFromRgb(51, 65, 85);
+            Resources["GlossaryChipFg"] = fg;
             CmbTargetLang.Background = BrushFromRgb(30, 41, 59);
             CmbTargetLang.BorderBrush = BrushFromRgb(71, 85, 105);
             CmbTargetLang.Foreground = fg;
@@ -469,15 +566,22 @@ public partial class TranslationPopupWindow : Window
             HeaderBorder.BorderBrush = BrushFromRgb(226, 232, 240);
             RewriteBarBorder.Background = BrushFromRgb(241, 245, 249);
             RewriteBarBorder.BorderBrush = BrushFromRgb(226, 232, 240);
-            SourcePreviewBorder.BorderBrush = BrushFromRgb(226, 232, 240);
+            SourceResultSplitter.BorderBrush = BrushFromRgb(226, 232, 240);
+            SourceResultSplitter.Foreground = BrushFromRgb(203, 213, 225);
             GlossaryStripBorder.Background = BrushFromRgb(241, 245, 249);
             GlossaryStripBorder.BorderBrush = BrushFromRgb(226, 232, 240);
 
             var fg = BrushFromRgb(15, 23, 42);
             TxtResult.Foreground = fg;
+            TxtResult.CaretBrush = fg;
             TxtDiffResult.Foreground = fg;
+            TxtLoading.Foreground = BrushFromRgb(100, 116, 139);
+            TxtGlossaryHeader.Foreground = BrushFromRgb(71, 85, 105);
             TxtSourcePreview.Foreground = BrushFromRgb(71, 85, 105);
+            TxtSourcePreview.CaretBrush = fg;
             TxtSourceLangBadge.Foreground = fg;
+            Resources["GlossaryChipBg"] = BrushFromRgb(226, 232, 240);
+            Resources["GlossaryChipFg"] = BrushFromRgb(30, 41, 59);
             CmbTargetLang.Background = BrushFromRgb(241, 245, 249);
             CmbTargetLang.BorderBrush = BrushFromRgb(203, 213, 225);
             CmbTargetLang.Foreground = fg;
@@ -529,6 +633,14 @@ public partial class TranslationPopupWindow : Window
                 btn.Background = active ? writeActiveBg : idleBg;
                 btn.Foreground = active ? activeFg : idleFg;
             }
+
+            BtnToggleCleanView.Content = _showCleanWriteText ? "So sánh" : "Bản sạch";
+            BtnToggleCleanView.Background = _showCleanWriteText
+                ? (dark ? BrushFromRgb(51, 65, 85) : BrushFromRgb(226, 232, 240))
+                : idleBg;
+            BtnToggleCleanView.Foreground = _showCleanWriteText
+                ? (dark ? BrushFromRgb(241, 245, 249) : BrushFromRgb(15, 23, 42))
+                : idleFg;
         }
     }
 
@@ -563,27 +675,38 @@ public partial class TranslationPopupWindow : Window
     private static SolidColorBrush BrushFromRgb(byte r, byte g, byte b) =>
         new(System.Windows.Media.Color.FromRgb(r, g, b));
 
+    private void BtnToggleCleanView_Click(object sender, RoutedEventArgs e)
+    {
+        _showCleanWriteText = !_showCleanWriteText;
+        UpdateModeUi();
+        RenderResultBody();
+    }
+
     private async void EngineBtn_Click(object sender, RoutedEventArgs e)
     {
         if (sender is System.Windows.Controls.Button btn && btn.Tag is string engine)
+            await SwitchEngineAsync(engine);
+    }
+
+    private async Task SwitchEngineAsync(string engine)
+    {
+        if (engine == "Write")
         {
-            if (engine == "Write")
-            {
-                _isWriteMode = true;
-                _currentEngine = "Write";
-                _currentWriteTargetLang = "auto";
-                SetWriteLangCombo(_currentWriteTargetLang);
-                UpdateModeUi();
-                await ExecuteRewriteAsync();
-            }
-            else
-            {
-                _isWriteMode = false;
-                _currentEngine = engine;
-                UpdateModeUi();
-                RenderResultBody();
-                await ExecuteTranslationAsync();
-            }
+            _isWriteMode = true;
+            _showCleanWriteText = false;
+            _currentEngine = "Write";
+            _currentWriteTargetLang = "auto";
+            SetWriteLangCombo(_currentWriteTargetLang);
+            UpdateModeUi();
+            await ExecuteRewriteAsync();
+        }
+        else
+        {
+            _isWriteMode = false;
+            _currentEngine = engine;
+            UpdateModeUi();
+            RenderResultBody();
+            await ExecuteTranslationAsync();
         }
     }
 
@@ -613,6 +736,7 @@ public partial class TranslationPopupWindow : Window
         if (_suppressComboEvent) return;
         if (CmbTargetLang.SelectedItem is ComboBoxItem item && item.Tag is string lang)
         {
+            _manualTargetLangOverride = true;
             _currentTargetLang = lang;
             await ExecuteTranslationAsync();
         }
@@ -620,6 +744,7 @@ public partial class TranslationPopupWindow : Window
 
     private async void BtnSwapLang_Click(object sender, RoutedEventArgs e)
     {
+        _manualTargetLangOverride = true;
         _currentTargetLang = string.Equals(_currentTargetLang, _settings.Current.PrimaryTargetLanguage, StringComparison.OrdinalIgnoreCase)
             ? _settings.Current.SecondaryTargetLanguage
             : _settings.Current.PrimaryTargetLanguage;
@@ -689,7 +814,10 @@ public partial class TranslationPopupWindow : Window
         }
 
         if (e.ButtonState == MouseButtonState.Pressed)
+        {
+            _userDraggedWindow = true;
             DragMove();
+        }
     }
 
     private void EnsureManualResizeMode()
@@ -706,8 +834,23 @@ public partial class TranslationPopupWindow : Window
         }
     }
 
+    private void SourceResultSplitter_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        EnsureManualResizeMode();
+        _manuallyResizedSplitter = true;
+        SourceRow.MaxHeight = double.PositiveInfinity;
+        double curSourceH = Math.Max(SourceRow.MinHeight, SourcePreviewBorder.ActualHeight);
+        SourceRow.Height = new GridLength(curSourceH, GridUnitType.Pixel);
+    }
+
+    private void SourceResultSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        // Keep user-adjusted split height for the current popup without altering saved PopupWidth
+    }
+
     private void ResizeRight_DragDelta(object sender, DragDeltaEventArgs e)
     {
+        _manuallyResizedWidth = true;
         double nextW = Math.Clamp(Width + e.HorizontalChange, MinWidth, MaxWidth);
         Width = nextW;
         ApplyResponsiveTypography();
@@ -723,6 +866,7 @@ public partial class TranslationPopupWindow : Window
     private void ResizeCorner_DragDelta(object sender, DragDeltaEventArgs e)
     {
         EnsureManualResizeMode();
+        _manuallyResizedWidth = true;
         Width = Math.Clamp(Width + e.HorizontalChange, MinWidth, MaxWidth);
         Height = Math.Clamp(Height + e.VerticalChange, MinHeight, MaxHeight);
         ApplyResponsiveTypography();
@@ -730,8 +874,11 @@ public partial class TranslationPopupWindow : Window
 
     private void Resize_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        _settings.Current.PopupWidth = Math.Round(Width);
-        _settings.Save(_settings.Current);
+        if (_manuallyResizedWidth)
+        {
+            _settings.Current.PopupWidth = Math.Round(Width);
+            _settings.Save(_settings.Current);
+        }
     }
 
     private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -756,6 +903,14 @@ public partial class TranslationPopupWindow : Window
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            {
+                int caret = TxtSourcePreview.CaretIndex;
+                TxtSourcePreview.Text = TxtSourcePreview.Text.Insert(caret, Environment.NewLine);
+                TxtSourcePreview.CaretIndex = caret + Environment.NewLine.Length;
+                return;
+            }
+
             _currentSourceText = TxtSourcePreview.Text.Trim();
             if (_isWriteMode)
             {
@@ -763,17 +918,20 @@ public partial class TranslationPopupWindow : Window
             }
             else
             {
-                _currentTargetLang = LanguageDetector.ResolveTargetLanguage(
-                    _currentSourceText,
-                    _settings.Current.PrimaryTargetLanguage,
-                    _settings.Current.SecondaryTargetLanguage);
-                SetTargetLangCombo(_currentTargetLang);
+                if (!_manualTargetLangOverride)
+                {
+                    _currentTargetLang = LanguageDetector.ResolveTargetLanguage(
+                        _currentSourceText,
+                        _settings.Current.PrimaryTargetLanguage,
+                        _settings.Current.SecondaryTargetLanguage);
+                    SetTargetLangCombo(_currentTargetLang);
+                }
                 await ExecuteTranslationAsync();
             }
         }
     }
 
-    private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private async void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         {
@@ -781,8 +939,36 @@ public partial class TranslationPopupWindow : Window
             return;
         }
 
+        if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0 && e.SystemKey == Key.P)
+        {
+            e.Handled = true;
+            BtnPin_Click(this, new RoutedEventArgs());
+            return;
+        }
+
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
+            bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                BtnReplace_Click(this, new RoutedEventArgs());
+                return;
+            }
+
+            if (shift && e.Key == Key.C)
+            {
+                e.Handled = true;
+                BtnCopy_Click(this, new RoutedEventArgs());
+                return;
+            }
+
+            if (e.Key == Key.D1) { e.Handled = true; await SwitchEngineAsync("Google"); return; }
+            if (e.Key == Key.D2) { e.Handled = true; await SwitchEngineAsync("Bing"); return; }
+            if (e.Key == Key.D3) { e.Handled = true; await SwitchEngineAsync("AI"); return; }
+            if (e.Key == Key.D4) { e.Handled = true; await SwitchEngineAsync("Write"); return; }
+
             if (e.Key is Key.OemPlus or Key.Add)
             {
                 e.Handled = true;
@@ -816,5 +1002,6 @@ public partial class TranslationPopupWindow : Window
         BtnPin.Opacity = 0.45;
         BtnPin.Background = System.Windows.Media.Brushes.Transparent;
         if (IsVisible) Hide();
+        PopupHidden?.Invoke(this, EventArgs.Empty);
     }
 }

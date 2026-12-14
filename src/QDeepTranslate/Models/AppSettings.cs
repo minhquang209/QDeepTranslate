@@ -20,7 +20,7 @@ public sealed class AppSettings
     // Mouse selection icon
     public bool EnableMouseSelectionIcon { get; set; } = true;
     public int MouseIconAutoHideMs { get; set; } = 2500;
-    public List<string> ExcludedProcesses { get; set; } = new() { "mstsc", "Taskmgr" };
+    public List<string> ExcludedProcesses { get; set; } = new() { "mstsc", "Taskmgr", "acad", "Revit", "Roamer", "EXCEL" };
 
     // Language routing (auto-flip: non-VI -> VI, VI -> EN)
     public string PrimaryTargetLanguage { get; set; } = "vi";

@@ -30,6 +30,9 @@ public partial class App : Wpf.Application
     private TranslationPopupWindow? _popup;
     private SettingsWindow? _settingsWindow;
     private Forms.ToolStripMenuItem? _mouseIconToggleItem;
+    private Forms.ToolStripMenuItem? _ocrMenuItem;
+    private Forms.ToolStripMenuItem? _writeMenuItem;
+    private CancellationTokenSource? _visionOcrCts;
     private bool _ocrActive;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -80,6 +83,7 @@ public partial class App : Wpf.Application
         _popup = new TranslationPopupWindow(_orchestrator, _settings, _clipboard);
         _popup.OpenApiSettingsRequested += (_, _) => OpenSettings(initialTab: 1);
         _popup.ExitAppRequested += (_, _) => ExitApplication();
+        _popup.PopupHidden += (_, _) => _visionOcrCts?.Cancel();
 
         _hooks = new GlobalHookService(Dispatcher, _settings.Current);
         _hooks.DoubleTapTriggered += async (_, _) => await HandleDoubleTapAsync();
@@ -99,6 +103,12 @@ public partial class App : Wpf.Application
             _hooks?.UpdateSettings(updated);
             if (_mouseIconToggleItem != null)
                 _mouseIconToggleItem.Checked = updated.EnableMouseSelectionIcon;
+            if (_ocrMenuItem != null)
+                _ocrMenuItem.Text = $"Chụp màn hình OCR ({updated.OcrHotkey})";
+            if (_writeMenuItem != null)
+                _writeMenuItem.Text = $"Viết lại câu - Write ({updated.RewriteHotkey})";
+            if (_trayIcon != null)
+                _trayIcon.Text = $"{Models.AppInfo.AppName} ({updated.DoubleTapHotkey})";
         };
 
         InitializeTrayIcon();
@@ -144,11 +154,11 @@ public partial class App : Wpf.Application
         var quickItem = new Forms.ToolStripMenuItem("Dịch nhanh (mở hộp nhập)");
         quickItem.Click += async (_, _) => await OpenManualTranslateAsync();
 
-        var ocrItem = new Forms.ToolStripMenuItem($"Chụp màn hình OCR ({_settings!.Current.OcrHotkey})");
-        ocrItem.Click += async (_, _) => await HandleOcrAsync();
+        _ocrMenuItem = new Forms.ToolStripMenuItem($"Chụp màn hình OCR ({_settings!.Current.OcrHotkey})");
+        _ocrMenuItem.Click += async (_, _) => await HandleOcrAsync();
 
-        var writeItem = new Forms.ToolStripMenuItem($"Viết lại câu - Write ({_settings.Current.RewriteHotkey})");
-        writeItem.Click += async (_, _) => await HandleRewriteHotkeyAsync();
+        _writeMenuItem = new Forms.ToolStripMenuItem($"Viết lại câu - Write ({_settings.Current.RewriteHotkey})");
+        _writeMenuItem.Click += async (_, _) => await HandleRewriteHotkeyAsync();
 
         _mouseIconToggleItem = new Forms.ToolStripMenuItem("Bật icon nổi khi bôi đen")
         {
@@ -172,8 +182,8 @@ public partial class App : Wpf.Application
         exitItem.Click += (_, _) => ExitApplication();
 
         menu.Items.Add(quickItem);
-        menu.Items.Add(ocrItem);
-        menu.Items.Add(writeItem);
+        menu.Items.Add(_ocrMenuItem);
+        menu.Items.Add(_writeMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_mouseIconToggleItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -333,14 +343,24 @@ public partial class App : Wpf.Application
     private async Task RunAiVisionOcrAsync(Drawing.Bitmap bmp, PhysicalPoint anchorPoint)
     {
         if (_orchestrator == null || _popup == null) return;
-        byte[] pngBytes = ScreenCaptureService.BitmapToPngBytes(bmp);
-        _popup.ShowPrecomputedResult(
-            "[AI Vision OCR]",
-            new Models.TranslationResult { Success = true, TranslatedText = "Đang đọc ảnh & dịch bằng AI Vision...", EngineUsed = "AI" },
-            anchorPoint);
+        _visionOcrCts?.Cancel();
+        _visionOcrCts?.Dispose();
+        _visionOcrCts = new CancellationTokenSource();
+        var ct = _visionOcrCts.Token;
 
-        var aiResult = await _orchestrator.TranslateImageWithAiAsync(pngBytes);
-        _popup.ShowPrecomputedResult(aiResult.ExtractedSourceText ?? "[AI Vision OCR]", aiResult, anchorPoint);
+        byte[] pngBytes = ScreenCaptureService.BitmapToPngBytes(bmp);
+        _popup.ShowLoadingState("[AI Vision OCR]", "Đang đọc ảnh & dịch bằng AI Vision...", anchorPoint);
+
+        try
+        {
+            var aiResult = await _orchestrator.TranslateImageWithAiAsync(pngBytes, ct: ct);
+            if (!ct.IsCancellationRequested)
+                _popup.ShowPrecomputedResult(aiResult.ExtractedSourceText ?? "[AI Vision OCR]", aiResult, anchorPoint);
+        }
+        catch (OperationCanceledException)
+        {
+            // Popup was closed mid-OCR; do not reopen
+        }
     }
 
     private async Task OpenManualTranslateAsync()
@@ -362,8 +382,13 @@ public partial class App : Wpf.Application
         }
 
         _settingsWindow = new SettingsWindow(_settings, _glossary, _windowsOcr);
+        if (_hooks != null) _hooks.SuspendHotkeys = true;
         _settingsWindow.ExitForUpdateRequested += (_, _) => ExitApplication();
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            if (_hooks != null) _hooks.SuspendHotkeys = false;
+            _settingsWindow = null;
+        };
         if (initialTab.HasValue) _settingsWindow.SelectTab(initialTab.Value);
         _settingsWindow.Show();
         _settingsWindow.Activate();

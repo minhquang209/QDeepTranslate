@@ -237,26 +237,8 @@ public static class UpdateService
 
             progress?.Report(100);
 
-            int pid = Environment.ProcessId;
-            var script = new StringBuilder();
-            script.AppendLine("@echo off");
-            script.AppendLine("setlocal");
-            script.AppendLine($"set PID={pid}");
-            script.AppendLine("set /a COUNT=0");
-            script.AppendLine(":waitloop");
-            script.AppendLine("tasklist /FI \"PID eq %PID%\" 2>NUL | find \"%PID%\" >NUL");
-            script.AppendLine("if %errorlevel%==0 (");
-            script.AppendLine("  set /a COUNT+=1");
-            script.AppendLine("  if %COUNT% GEQ 15 goto apply");
-            script.AppendLine("  timeout /t 1 /nobreak >NUL");
-            script.AppendLine("  goto waitloop");
-            script.AppendLine(")");
-            script.AppendLine(":apply");
-            script.AppendLine($"move /Y \"{tempExe}\" \"{currentExe}\" >NUL");
-            script.AppendLine($"start \"\" \"{currentExe}\"");
-            script.AppendLine("del \"%~f0\"");
-
-            await File.WriteAllTextAsync(tempCmd, script.ToString(), Encoding.ASCII, ct);
+            string scriptContent = BuildUpdateBatchScript(Environment.ProcessId, tempExe, currentExe);
+            await File.WriteAllTextAsync(tempCmd, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), ct);
 
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{tempCmd}\"")
             {
@@ -273,5 +255,28 @@ public static class UpdateService
             try { if (File.Exists(tempExe)) File.Delete(tempExe); } catch { }
             return (false, $"Lỗi cập nhật: {ex.Message}");
         }
+    }
+
+    public static string BuildUpdateBatchScript(int pid, string tempExePath, string currentExePath)
+    {
+        var script = new StringBuilder();
+        script.AppendLine("@echo off");
+        script.AppendLine("chcp 65001 >NUL");
+        script.AppendLine("setlocal");
+        script.AppendLine($"set PID={pid}");
+        script.AppendLine("set /a COUNT=0");
+        script.AppendLine(":waitloop");
+        script.AppendLine("tasklist /FI \"PID eq %PID%\" 2>NUL | find \"%PID%\" >NUL");
+        script.AppendLine("if %errorlevel%==0 (");
+        script.AppendLine("  set /a COUNT+=1");
+        script.AppendLine("  if %COUNT% GEQ 15 goto apply");
+        script.AppendLine("  timeout /t 1 /nobreak >NUL");
+        script.AppendLine("  goto waitloop");
+        script.AppendLine(")");
+        script.AppendLine(":apply");
+        script.AppendLine($"move /Y \"{tempExePath}\" \"{currentExePath}\" >NUL");
+        script.AppendLine($"start \"\" \"{currentExePath}\"");
+        script.AppendLine("del \"%~f0\"");
+        return script.ToString();
     }
 }

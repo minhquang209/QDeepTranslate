@@ -12,13 +12,20 @@ public sealed class GlossaryService : IDisposable
     private readonly string _preferredFileName;
     private readonly object _sync = new();
 
+    private sealed record CompiledGlossaryEntry(
+        GlossaryEntry Entry,
+        bool SourceIsCjk,
+        Regex? SourceRegex,
+        bool TargetIsCjk,
+        Regex? TargetRegex);
+
     private FileSystemWatcher? _watcher;
     private System.Threading.Timer? _debounceTimer;
-    private List<GlossaryEntry> _entries = new();
+    private List<CompiledGlossaryEntry> _compiled = new();
     private int _version;
 
     public string ActiveFilePath { get; private set; }
-    public int Count { get { lock (_sync) return _entries.Count; } }
+    public int Count { get { lock (_sync) return _compiled.Count; } }
     public int Version => Volatile.Read(ref _version);
 
     public event EventHandler<int>? GlossaryReloaded;
@@ -73,61 +80,156 @@ public sealed class GlossaryService : IDisposable
             .OrderByDescending(e => e.Source.Length)
             .ToList();
 
+        var compiled = parsed.Select(CompileEntry).ToList();
+
         lock (_sync)
         {
-            _entries = parsed;
+            _compiled = compiled;
         }
 
         Interlocked.Increment(ref _version);
-        GlossaryReloaded?.Invoke(this, parsed.Count);
+        GlossaryReloaded?.Invoke(this, compiled.Count);
     }
 
     public IReadOnlyList<GlossaryEntry> GetAllEntries()
     {
         lock (_sync)
-            return _entries.ToList();
+            return _compiled.Select(c => c.Entry).ToList();
     }
 
     public IReadOnlyList<GlossaryEntry> FindMatches(string? sourceText, int maxResults = 25)
     {
         if (string.IsNullOrWhiteSpace(sourceText)) return Array.Empty<GlossaryEntry>();
 
-        List<GlossaryEntry> snapshot;
+        List<CompiledGlossaryEntry> snapshot;
         lock (_sync)
-            snapshot = _entries;
+            snapshot = _compiled;
 
         if (snapshot.Count == 0) return Array.Empty<GlossaryEntry>();
 
         var matches = new List<GlossaryEntry>();
-        foreach (var entry in snapshot)
+        var matchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // 1. Forward pass (Source -> Target, e.g. EN/JA -> VI)
+        foreach (var item in snapshot)
         {
-            if (IsMatch(sourceText, entry.Source))
+            if (IsCompiledMatch(sourceText, item.Entry.Source, item.SourceIsCjk, item.SourceRegex))
             {
-                matches.Add(entry);
+                matches.Add(item.Entry);
+                matchedKeys.Add(item.Entry.Source);
+                if (matches.Count >= maxResults)
+                    return matches;
+            }
+        }
+
+        // 2. Reverse pass (Target -> Source, e.g. VI -> EN/JA) sorted by Target length descending
+        foreach (var item in snapshot.OrderByDescending(c => c.Entry.Target.Length))
+        {
+            if (matchedKeys.Contains(item.Entry.Source))
+                continue;
+
+            if (!item.TargetIsCjk && item.Entry.Target.Length < 3)
+                continue;
+
+            if (IsCompiledMatch(sourceText, item.Entry.Target, item.TargetIsCjk, item.TargetRegex))
+            {
+                matches.Add(new GlossaryEntry(item.Entry.Target, item.Entry.Source, item.Entry.Note));
+                matchedKeys.Add(item.Entry.Source);
                 if (matches.Count >= maxResults)
                     break;
             }
         }
+
         return matches;
     }
 
-    private static bool IsMatch(string text, string term)
+    public bool AddOrUpdateEntry(string source, string target, string note = "")
     {
-        if (string.IsNullOrWhiteSpace(term)) return false;
+        string cleanSrc = source.Trim();
+        string cleanTgt = target.Trim();
+        string cleanNote = note.Trim();
+        if (string.IsNullOrWhiteSpace(cleanSrc) || string.IsNullOrWhiteSpace(cleanTgt))
+            return false;
 
-        // CJK / Japanese terms do not rely on ASCII word boundaries
+        List<GlossaryEntry> updatedEntries;
+        List<CompiledGlossaryEntry> compiled;
+        lock (_sync)
+        {
+            updatedEntries = _compiled
+                .Select(c => c.Entry)
+                .Where(e => !string.Equals(e.Source, cleanSrc, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            updatedEntries.Add(new GlossaryEntry(cleanSrc, cleanTgt, cleanNote));
+            updatedEntries = updatedEntries.OrderByDescending(e => e.Source.Length).ToList();
+            compiled = updatedEntries.Select(CompileEntry).ToList();
+            _compiled = compiled;
+        }
+
+        try
+        {
+            if (ActiveFilePath.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                var lines = new List<string> { "Source,Target,Note" };
+                foreach (var e in updatedEntries)
+                    lines.Add($"{CsvEscape(e.Source)},{CsvEscape(e.Target)},{CsvEscape(e.Note)}");
+                File.WriteAllLines(ActiveFilePath, lines, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            }
+            else
+            {
+                var rows = updatedEntries.Select(e => new { e.Source, e.Target, e.Note }).ToList();
+                MiniExcel.SaveAs(ActiveFilePath, rows, overwriteFile: true);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+
+        Interlocked.Increment(ref _version);
+        GlossaryReloaded?.Invoke(this, compiled.Count);
+        return true;
+    }
+
+    private static string CsvEscape(string s)
+    {
+        if (s.IndexOfAny(new[] { ',', '"', '\r', '\n' }) < 0) return s;
+        return $"\"{s.Replace("\"", "\"\"")}\"";
+    }
+
+    private static CompiledGlossaryEntry CompileEntry(GlossaryEntry entry)
+    {
+        var (srcCjk, srcRx) = BuildMatcher(entry.Source);
+        var (tgtCjk, tgtRx) = BuildMatcher(entry.Target);
+        return new CompiledGlossaryEntry(entry, srcCjk, srcRx, tgtCjk, tgtRx);
+    }
+
+    private static (bool IsCjk, Regex? Pattern) BuildMatcher(string term)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+            return (false, null);
+
         bool containsCjk = term.Any(c =>
             (c >= '\u3040' && c <= '\u30FF') ||
             (c >= '\u4E00' && c <= '\u9FFF'));
 
         if (containsCjk)
-            return text.Contains(term, StringComparison.OrdinalIgnoreCase);
+            return (true, null);
 
-        // For Latin/alphanumeric terms, enforce word boundaries when boundary chars are alphanumeric
         string escaped = Regex.Escape(term);
         string prefix = char.IsLetterOrDigit(term[0]) ? @"\b" : "";
         string suffix = char.IsLetterOrDigit(term[^1]) ? @"\b" : "";
-        return Regex.IsMatch(text, $"{prefix}{escaped}{suffix}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var rx = new Regex(
+            $"{prefix}{escaped}{suffix}",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        return (false, rx);
+    }
+
+    private static bool IsCompiledMatch(string text, string term, bool isCjk, Regex? compiledRegex)
+    {
+        if (string.IsNullOrWhiteSpace(term)) return false;
+        if (isCjk)
+            return text.Contains(term, StringComparison.OrdinalIgnoreCase);
+        return compiledRegex?.IsMatch(text) ?? false;
     }
 
     private static List<GlossaryEntry> LoadEntries(string path)

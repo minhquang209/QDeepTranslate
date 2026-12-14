@@ -45,6 +45,34 @@
         </Style>
 
         <Style x:Key="CompactComboStyle" TargetType="ComboBox">
+            <Style.Resources>
+                <Style TargetType="ComboBoxItem">
+                    <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Padding" Value="7,4"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ComboBoxItem">
+                                <Border x:Name="ItemBd"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="3"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsHighlighted" Value="True">
+                                        <Setter TargetName="ItemBd" Property="Background" Value="#2864748B"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="ItemBd" Property="Background" Value="#303B82F6"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Style.Resources>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Template">
@@ -93,8 +121,8 @@
                                    PopupAnimation="Slide">
                                 <Border x:Name="DropDownBorder"
                                         MinWidth="{TemplateBinding ActualWidth}"
-                                        Background="#FFFFFF"
-                                        BorderBrush="#94A3B8"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="4"
                                         Padding="2">
@@ -108,6 +136,9 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <SolidColorBrush x:Key="GlossaryChipBg" Color="#E2E8F0"/>
+        <SolidColorBrush x:Key="GlossaryChipFg" Color="#1E293B"/>
 
         <Style x:Key="ActionBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -148,8 +179,9 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="32"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
+                    <RowDefinition x:Name="SourceRow" Height="Auto" MinHeight="32"/>
+                    <RowDefinition x:Name="SplitterRow" Height="Auto"/>
+                    <RowDefinition x:Name="ResultRow" Height="*" MinHeight="56"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -161,7 +193,6 @@
                         BorderBrush="#E2E8F0"
                         BorderThickness="0,0,0,1"
                         Padding="8,0,6,0"
-                        ToolTip="Kéo để di chuyển · Nhấp đúp để đặt lại kích thước"
                         MouseLeftButtonDown="HeaderBorder_MouseLeftButtonDown">
                     <DockPanel LastChildFill="False">
                         <!-- Engine Pills -->
@@ -174,9 +205,9 @@
 
                     <!-- Action Buttons -->
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                        <Button x:Name="BtnPin" Content="📌" ToolTip="Ghim cửa sổ" Style="{StaticResource ActionBtnStyle}" Click="BtnPin_Click"/>
-                        <Button x:Name="BtnCopy" Content="⧉" ToolTip="Sao chép bản dịch" Style="{StaticResource ActionBtnStyle}" Click="BtnCopy_Click"/>
-                        <Button x:Name="BtnReplace" Content="⇄" ToolTip="Thay thế trực tiếp (dán vào app nguồn)" Style="{StaticResource ActionBtnStyle}" Click="BtnReplace_Click"/>
+                        <Button x:Name="BtnPin" Content="📌" Opacity="0.45" ToolTip="Ghim cửa sổ (Alt+P)" Style="{StaticResource ActionBtnStyle}" Click="BtnPin_Click"/>
+                        <Button x:Name="BtnCopy" Content="⧉" ToolTip="Sao chép bản dịch (Ctrl+Shift+C)" Style="{StaticResource ActionBtnStyle}" Click="BtnCopy_Click"/>
+                        <Button x:Name="BtnReplace" Content="⇄" ToolTip="Thay thế trực tiếp (Ctrl+Enter)" Style="{StaticResource ActionBtnStyle}" Click="BtnReplace_Click"/>
                         <Button x:Name="BtnMinimize" Content="─" ToolTip="Thu gọn về khay hệ thống (System Tray)" Style="{StaticResource ActionBtnStyle}" Click="BtnMinimize_Click"/>
                         <Button x:Name="BtnClose" Content="✕" ToolTip="Đóng (Esc)" Style="{StaticResource ActionBtnStyle}" Click="BtnClose_Click"/>
                     </StackPanel>
@@ -184,7 +215,7 @@
                     <!-- Language Controls -->
                     <StackPanel x:Name="LanguageControlsPanel" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0">
                         <TextBlock x:Name="TxtSourceLangBadge" Text="Auto" FontSize="11" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,3,0"/>
-                        <Button x:Name="BtnSwapLang" Content="→" ToolTip="Đảo chiều Việt ⇄ Anh" Style="{StaticResource ActionBtnStyle}" Width="18" Height="20" Click="BtnSwapLang_Click"/>
+                        <Button x:Name="BtnSwapLang" Content="→" ToolTip="Đảo chiều ngôn ngữ đích" Style="{StaticResource ActionBtnStyle}" Width="18" Height="20" Click="BtnSwapLang_Click"/>
                         <ComboBox x:Name="CmbTargetLang"
                                   Style="{StaticResource CompactComboStyle}"
                                   Width="54"
@@ -195,10 +226,10 @@
                                   BorderBrush="#CBD5E1"
                                   Foreground="#0F172A"
                                   SelectionChanged="CmbTargetLang_SelectionChanged">
-                            <ComboBoxItem Content="VI" Tag="vi" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="EN" Tag="en" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="JA" Tag="ja" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="ZH" Tag="zh" Foreground="#0F172A"/>
+                            <ComboBoxItem Content="VI" Tag="vi"/>
+                            <ComboBoxItem Content="EN" Tag="en"/>
+                            <ComboBoxItem Content="JA" Tag="ja"/>
+                            <ComboBoxItem Content="ZH" Tag="zh"/>
                         </ComboBox>
                     </StackPanel>
                 </DockPanel>
@@ -220,6 +251,14 @@
                         <Button x:Name="BtnStyleCasual" Content="Trao đổi" Style="{StaticResource PillBtnStyle}" Click="WriteStyleBtn_Click" Tag="Casual"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnToggleCleanView"
+                                Content="Bản sạch"
+                                Style="{StaticResource PillBtnStyle}"
+                                Padding="6,2"
+                                Margin="0,0,5,0"
+                                FontSize="10.5"
+                                ToolTip="Chuyển nhanh giữa xem so sánh màu và bản sạch để bôi đen"
+                                Click="BtnToggleCleanView_Click"/>
                         <ComboBox x:Name="CmbWriteLang"
                                   Style="{StaticResource CompactComboStyle}"
                                   Width="56"
@@ -231,10 +270,10 @@
                                   Foreground="#0F172A"
                                   ToolTip="Ngôn ngữ đầu ra khi viết lại (Auto = tự nhận / thống nhất câu pha Anh-Việt)"
                                   SelectionChanged="CmbWriteLang_SelectionChanged">
-                            <ComboBoxItem Content="Auto" Tag="auto" IsSelected="True" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="EN" Tag="en" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="VI" Tag="vi" Foreground="#0F172A"/>
-                            <ComboBoxItem Content="JA" Tag="ja" Foreground="#0F172A"/>
+                            <ComboBoxItem Content="Auto" Tag="auto" IsSelected="True"/>
+                            <ComboBoxItem Content="EN" Tag="en"/>
+                            <ComboBoxItem Content="VI" Tag="vi"/>
+                            <ComboBoxItem Content="JA" Tag="ja"/>
                         </ComboBox>
                     </StackPanel>
                 </DockPanel>
@@ -243,23 +282,64 @@
             <!-- Source Preview / Quick Input -->
             <Border x:Name="SourcePreviewBorder"
                     Grid.Row="2"
-                    BorderBrush="#E2E8F0"
-                    BorderThickness="0,0,0,1"
-                    Padding="10,5">
+                    Padding="10,6,10,5">
                 <TextBox x:Name="TxtSourcePreview"
                          Background="Transparent"
                          BorderThickness="0"
                          FontSize="12"
                          TextWrapping="Wrap"
-                         MaxHeight="72"
+                         VerticalAlignment="Stretch"
                          VerticalScrollBarVisibility="Auto"
                          AcceptsReturn="False"
-                         ToolTip="Chỉnh sửa văn bản nguồn và nhấn Enter để chạy lại"
                          KeyDown="TxtSourcePreview_KeyDown"/>
             </Border>
 
+            <!-- Draggable Source/Result Divider -->
+            <GridSplitter x:Name="SourceResultSplitter"
+                          Grid.Row="3"
+                          Height="8"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Center"
+                          ResizeDirection="Rows"
+                          ResizeBehavior="PreviousAndNext"
+                          Cursor="SizeNS"
+                          ShowsPreview="False"
+                          Background="Transparent"
+                          BorderBrush="#E2E8F0"
+                          Foreground="#CBD5E1"
+                          DragStarted="SourceResultSplitter_DragStarted"
+                          DragCompleted="SourceResultSplitter_DragCompleted">
+                <GridSplitter.Template>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Grid Background="Transparent">
+                            <Border Height="1"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding BorderBrush}"/>
+                            <Border x:Name="GripPill"
+                                    Width="34"
+                                    Height="3"
+                                    CornerRadius="1.5"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding Foreground}"
+                                    Opacity="0.65"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GripPill" Property="Background" Value="#3B82F6"/>
+                                <Setter TargetName="GripPill" Property="Opacity" Value="1.0"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="GripPill" Property="Background" Value="#3B82F6"/>
+                                <Setter TargetName="GripPill" Property="Opacity" Value="1.0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
+
             <!-- Main Translation / Rewrite Result -->
-            <Grid Grid.Row="3" Margin="10,8,10,8">
+            <Grid Grid.Row="4" Margin="10,6,10,8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
@@ -315,7 +395,7 @@
 
             <!-- Glossary Strip (Only visible when matches > 0) -->
             <Border x:Name="GlossaryStripBorder"
-                    Grid.Row="4"
+                    Grid.Row="5"
                     CornerRadius="0,0,9,9"
                     Background="#F1F5F9"
                     BorderBrush="#E2E8F0"
@@ -323,7 +403,7 @@
                     Padding="10,6"
                     Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock Text="Thuật ngữ đối chiếu:" FontSize="10.5" FontWeight="SemiBold" Opacity="0.7" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="TxtGlossaryHeader" Text="Thuật ngữ đối chiếu:" FontSize="10.5" FontWeight="SemiBold" Opacity="0.75" Margin="0,0,0,3"/>
                     <ItemsControl x:Name="GlossaryItemsControl">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -332,12 +412,12 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#E2E8F0"
+                                <Border Background="{DynamicResource GlossaryChipBg}"
                                         CornerRadius="4"
                                         Padding="6,2"
                                         Margin="0,0,5,4"
                                         ToolTip="{Binding Note}">
-                                    <TextBlock FontSize="11" Foreground="#1E293B">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource GlossaryChipFg}">
                                         <Run Text="{Binding Source, Mode=OneWay}" FontWeight="SemiBold"/>
                                         <Run Text=" → "/>
                                         <Run Text="{Binding Target, Mode=OneWay}"/>

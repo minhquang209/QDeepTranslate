@@ -1,5 +1,6 @@
+using System.Collections.Specialized;
 using System.Runtime.InteropServices;
-using System.Windows;
+using System.Windows.Media.Imaging;
 using Wpf = System.Windows;
 
 namespace QDeepTranslate.Native;
@@ -8,6 +9,24 @@ public sealed class ClipboardCaptureService
 {
     private const ushort VkC = 0x43;
     private const ushort VkV = 0x56;
+
+    private CancellationTokenSource? _restoreCts;
+
+    private sealed class ClipboardSnapshot
+    {
+        public string? UnicodeText { get; init; }
+        public string? Rtf { get; init; }
+        public string? Html { get; init; }
+        public StringCollection? FileDropList { get; init; }
+        public BitmapSource? Image { get; init; }
+
+        public bool HasContent =>
+            UnicodeText != null ||
+            Rtf != null ||
+            Html != null ||
+            (FileDropList != null && FileDropList.Count > 0) ||
+            Image != null;
+    }
 
     /// <summary>
     /// Reads the current clipboard text directly (ideal for Ctrl+C+C where the OS/app already copied).
@@ -22,32 +41,38 @@ public sealed class ClipboardCaptureService
     }
 
     /// <summary>
-    /// Captures selected text from the active application via Ctrl+C, then restores previous clipboard text.
+    /// Captures selected text from the active application via Ctrl+C, then restores previous clipboard contents safely.
+    /// Returns null when nothing is selected (clipboard sequence unchanged).
     /// </summary>
     public async Task<string?> CaptureSelectionAsync()
     {
-        string? backupText = await RunOnStaRetryAsync(() =>
-            Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null);
+        CancelPendingRestore();
+        var backup = await CaptureSnapshotAsync();
 
         uint seqBefore = Win32Api.GetClipboardSequenceNumber();
-
         SendCtrlKeyCombo(VkC);
 
-        // Wait for clipboard sequence number to advance (up to 220ms)
+        // Wait for clipboard sequence number to advance (up to 225ms)
+        bool seqChanged = false;
         for (int i = 0; i < 15; i++)
         {
             await Task.Delay(15);
             if (Win32Api.GetClipboardSequenceNumber() != seqBefore)
+            {
+                seqChanged = true;
                 break;
+            }
         }
+
+        if (!seqChanged)
+            return null;
 
         string? captured = await RunOnStaRetryAsync(() =>
             Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null);
 
-        // Restore previous clipboard if we captured something new
-        if (backupText != null && Win32Api.GetClipboardSequenceNumber() != seqBefore)
+        if (backup != null && backup.HasContent)
         {
-            _ = RestoreClipboardLaterAsync(backupText);
+            ScheduleRestoreSnapshot(backup);
         }
 
         return string.IsNullOrWhiteSpace(captured) ? null : captured;
@@ -60,23 +85,48 @@ public sealed class ClipboardCaptureService
     {
         if (string.IsNullOrEmpty(translatedText)) return false;
 
-        string? backupText = await RunOnStaRetryAsync(() =>
-            Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null);
+        CancelPendingRestore();
+        var backup = await CaptureSnapshotAsync();
 
-        bool copied = await SetClipboardTextAsync(translatedText);
+        bool copied = await SetClipboardTextInternalAsync(translatedText);
         if (!copied) return false;
 
-        await Task.Delay(25);
+        await Task.Delay(35);
         SendCtrlKeyCombo(VkV);
-        await Task.Delay(120);
+        await Task.Delay(140);
 
-        if (backupText != null)
-            _ = RestoreClipboardLaterAsync(backupText);
+        if (backup != null && backup.HasContent)
+            ScheduleRestoreSnapshot(backup);
 
         return true;
     }
 
     public async Task<bool> SetClipboardTextAsync(string text)
+    {
+        CancelPendingRestore();
+        return await SetClipboardTextInternalAsync(text);
+    }
+
+    private void CancelPendingRestore()
+    {
+        try
+        {
+            _restoreCts?.Cancel();
+            _restoreCts?.Dispose();
+        }
+        catch { }
+        _restoreCts = null;
+    }
+
+    private void ScheduleRestoreSnapshot(ClipboardSnapshot snapshot)
+    {
+        CancelPendingRestore();
+        var cts = new CancellationTokenSource();
+        _restoreCts = cts;
+        _ = RestoreSnapshotLaterAsync(snapshot, cts.Token);
+    }
+
+    private static async Task<bool> SetClipboardTextInternalAsync(string text)
     {
         for (int i = 0; i < 6; i++)
         {
@@ -93,10 +143,103 @@ public sealed class ClipboardCaptureService
         return false;
     }
 
-    private async Task RestoreClipboardLaterAsync(string previousText)
+    private async Task RestoreSnapshotLaterAsync(ClipboardSnapshot snapshot, CancellationToken ct)
     {
-        await Task.Delay(200);
-        await SetClipboardTextAsync(previousText);
+        try
+        {
+            await Task.Delay(260, ct);
+            if (ct.IsCancellationRequested) return;
+
+            for (int i = 0; i < 6; i++)
+            {
+                if (ct.IsCancellationRequested) return;
+                try
+                {
+                    if (snapshot.FileDropList is { Count: > 0 } && snapshot.UnicodeText == null && snapshot.Image == null)
+                    {
+                        Wpf.Clipboard.SetFileDropList(snapshot.FileDropList);
+                        return;
+                    }
+
+                    if (snapshot.Image != null && snapshot.UnicodeText == null && snapshot.FileDropList == null)
+                    {
+                        Wpf.Clipboard.SetImage(snapshot.Image);
+                        return;
+                    }
+
+                    var data = new Wpf.DataObject();
+                    if (snapshot.UnicodeText != null)
+                        data.SetData(Wpf.DataFormats.UnicodeText, snapshot.UnicodeText);
+                    if (snapshot.Rtf != null)
+                        data.SetData(Wpf.DataFormats.Rtf, snapshot.Rtf);
+                    if (snapshot.Html != null)
+                        data.SetData(Wpf.DataFormats.Html, snapshot.Html);
+                    if (snapshot.FileDropList is { Count: > 0 })
+                        data.SetFileDropList(snapshot.FileDropList);
+                    if (snapshot.Image != null)
+                        data.SetImage(snapshot.Image);
+
+                    Wpf.Clipboard.SetDataObject(data, true);
+                    return;
+                }
+                catch (COMException)
+                {
+                    await Task.Delay(30, ct);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled cleanly by newer copy or capture action
+        }
+        catch
+        {
+            // Non-fatal clipboard restore guard
+        }
+    }
+
+    private static async Task<ClipboardSnapshot?> CaptureSnapshotAsync()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            try
+            {
+                string? unicode = Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null;
+                string? rtf = Wpf.Clipboard.ContainsData(Wpf.DataFormats.Rtf)
+                    ? Wpf.Clipboard.GetData(Wpf.DataFormats.Rtf) as string
+                    : null;
+                string? html = Wpf.Clipboard.ContainsData(Wpf.DataFormats.Html)
+                    ? Wpf.Clipboard.GetData(Wpf.DataFormats.Html) as string
+                    : null;
+                StringCollection? files = Wpf.Clipboard.ContainsFileDropList()
+                    ? Wpf.Clipboard.GetFileDropList()
+                    : null;
+                BitmapSource? img = null;
+                if (Wpf.Clipboard.ContainsImage())
+                {
+                    img = Wpf.Clipboard.GetImage();
+                    if (img != null && img.CanFreeze) img.Freeze();
+                }
+
+                return new ClipboardSnapshot
+                {
+                    UnicodeText = unicode,
+                    Rtf = rtf,
+                    Html = html,
+                    FileDropList = files,
+                    Image = img
+                };
+            }
+            catch (COMException)
+            {
+                await Task.Delay(20);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static async Task<string?> RunOnStaRetryAsync(Func<string?> action)
