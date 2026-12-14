@@ -37,6 +37,14 @@ public sealed class GlobalHookService : IDisposable
     private readonly int _ownProcessId = Environment.ProcessId;
     private readonly Dictionary<uint, (string Name, long ExpireTick)> _processNameCache = new();
 
+    public static IntPtr OwnInjectedInputTag => Win32Api.OwnInjectedInputTag;
+
+    public static bool ShouldProcessKeyboardInput(uint flags, IntPtr extraInfo) =>
+        extraInfo != Win32Api.OwnInjectedInputTag;
+
+    public static bool ShouldProcessMouseInput(uint flags, IntPtr extraInfo) =>
+        extraInfo != Win32Api.OwnInjectedInputTag;
+
     public bool SuspendHotkeys { get; set; }
 
     public event EventHandler? DoubleTapTriggered;
@@ -91,7 +99,7 @@ public sealed class GlobalHookService : IDisposable
         if (nCode >= 0)
         {
             var kb = Marshal.PtrToStructure<Win32Api.KBDLLHOOKSTRUCT>(lParam);
-            if ((kb.flags & Win32Api.LLKHF_INJECTED) == 0)
+            if (ShouldProcessKeyboardInput(kb.flags, kb.dwExtraInfo))
             {
                 int msg = wParam.ToInt32();
                 int vk = (int)kb.vkCode;
@@ -189,7 +197,7 @@ public sealed class GlobalHookService : IDisposable
         if (nCode >= 0)
         {
             var ms = Marshal.PtrToStructure<Win32Api.MSLLHOOKSTRUCT>(lParam);
-            if ((ms.flags & Win32Api.LLMHF_INJECTED) == 0)
+            if (ShouldProcessMouseInput(ms.flags, ms.dwExtraInfo))
             {
                 int msg = wParam.ToInt32();
                 if (msg == Win32Api.WM_LBUTTONDOWN)

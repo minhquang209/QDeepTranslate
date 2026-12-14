@@ -301,7 +301,8 @@ public sealed class ClipboardCaptureService
                 ki = new Win32Api.KEYBDINPUT
                 {
                     wVk = vk,
-                    dwFlags = keyUp ? Win32Api.KEYEVENTF_KEYUP : 0
+                    dwFlags = keyUp ? Win32Api.KEYEVENTF_KEYUP : 0,
+                    dwExtraInfo = Win32Api.OwnInjectedInputTag
                 }
             }
         };

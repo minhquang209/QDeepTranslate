@@ -19,6 +19,7 @@ internal static class Win32Api
 
     public const int LLKHF_INJECTED = 0x10;
     public const int LLMHF_INJECTED = 0x01;
+    public static readonly IntPtr OwnInjectedInputTag = new(0x51445401);
 
     public const int VK_SHIFT = 0x10;
     public const int VK_CONTROL = 0x11;
