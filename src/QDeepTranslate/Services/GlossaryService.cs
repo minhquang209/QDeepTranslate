@@ -32,7 +32,7 @@ public sealed class GlossaryService : IDisposable
 
     public GlossaryService(string? baseDirectory = null, string preferredFileName = "glossary.xlsx", bool watchForChanges = true)
     {
-        _baseDir = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
+        _baseDir = AppDataPaths.ResolveUserDataDirectory(baseDirectory);
         _preferredFileName = string.IsNullOrWhiteSpace(preferredFileName) ? "glossary.xlsx" : preferredFileName;
         ActiveFilePath = ResolveOrCreateGlossaryPath();
         Reload();

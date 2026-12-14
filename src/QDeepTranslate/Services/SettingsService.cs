@@ -25,7 +25,7 @@ public sealed class SettingsService
 
     public SettingsService(string? baseDirectory = null)
     {
-        var dir = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
+        var dir = AppDataPaths.ResolveUserDataDirectory(baseDirectory);
         _settingsPath = Path.Combine(dir, "settings.json");
         Load();
     }

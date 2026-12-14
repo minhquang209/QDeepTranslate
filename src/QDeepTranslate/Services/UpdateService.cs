@@ -240,12 +240,17 @@ public static class UpdateService
             string scriptContent = BuildUpdateBatchScript(Environment.ProcessId, tempExe, currentExe);
             await File.WriteAllTextAsync(tempCmd, scriptContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), ct);
 
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{tempCmd}\"")
+            bool needsElevation = AppDataPaths.IsProtectedProgramFilesDirectory(Path.GetDirectoryName(currentExe));
+            var psi = new ProcessStartInfo("cmd.exe", $"/c \"{tempCmd}\"")
             {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                WindowStyle = ProcessWindowStyle.Hidden
-            });
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = needsElevation,
+                CreateNoWindow = !needsElevation
+            };
+            if (needsElevation)
+                psi.Verb = "runas";
+
+            Process.Start(psi);
 
             shutdownApp();
             return (true, "Đang cài đặt bản mới và khởi động lại...");

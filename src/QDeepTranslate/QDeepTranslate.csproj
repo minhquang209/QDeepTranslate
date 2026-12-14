@@ -13,6 +13,7 @@
     <RootNamespace>QDeepTranslate</RootNamespace>
     <Version>1.0.1</Version>
     <Authors>QDeepTranslate</Authors>
+    <ApplicationIcon>Assets\QDeepTranslate.ico</ApplicationIcon>
     <Description>Lightweight portable translator with multi-monitor DPI awareness, multi-engine translation, OCR, and Excel/CSV glossary.</Description>
   </PropertyGroup>
 

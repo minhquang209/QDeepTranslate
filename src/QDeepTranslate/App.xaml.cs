@@ -136,7 +136,7 @@ public partial class App : Wpf.Application
                 $"Monitors={monitors.Count} ({string.Join("; ", monitors.Select(m => $"{m.Bounds.Width}x{m.Bounds.Height}@{m.DpiScale:0.##}x"))})";
 
             Console.WriteLine(summary);
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "_self_check.log"), summary);
+            File.WriteAllText(Path.Combine(AppDataPaths.ResolveUserDataDirectory(), "_self_check.log"), summary);
             return glossary.Count > 0 && monitors.Count > 0 ? 0 : 2;
         }
         catch (Exception ex)
