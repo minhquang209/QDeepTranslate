@@ -45,4 +45,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $setupExe = Join-Path $releaseDir "QDeepTranslate_Setup_v$version.exe"
 $fi = Get-Item $setupExe
-Write-Host ("Final Setup Installer ready: {0} ({1:0.2f} MB)" -f $fi.FullName, ($fi.Length / 1MB)) -ForegroundColor Green
+Write-Host ("Final Setup Installer ready: {0} ({1:F2} MB)" -f $fi.FullName, ($fi.Length / 1MB)) -ForegroundColor Green
