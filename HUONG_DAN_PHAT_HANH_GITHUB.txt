@@ -1,0 +1,33 @@
+HUONG DAN PHAT HANH & TU DONG CAP NHAT QUA GITHUB RELEASES
+============================================================
+
+1. "Repo" (GitHub Repository) la gi?
+   - Hieu don gian la 1 thu muc mien phi cua ban tren trang GitHub.com (noi ban dang file QDeepTranslate.exe de nguoi dung tai ve va app tu kiem tra ban moi).
+   - Moi Repo co 1 ten dang: ten-tai-khoan/ten-repo (vi du: namnh/QDeepTranslate).
+
+2. Thiet lap 1 lan duy nhat (mat 2 phut):
+   - Buoc 1: Vao https://github.com -> Dang nhap -> Bam dau "+" goc phai -> New repository.
+   - Buoc 2: Dat ten Repository name: QDeepTranslate -> Chon Public -> Bam Create repository.
+   - Buoc 3: Mo file: D:\Dev\QDeepTranslate\src\QDeepTranslate\Models\AppInfo.cs
+             Sua dong DefaultGitHubRepo thanh ten cua ban, vi du:
+             public const string DefaultGitHubRepo = "namnh/QDeepTranslate";
+   - Buoc 4: Chay lenh dong goi:
+             powershell -ExecutionPolicy Bypass -File D:\Dev\QDeepTranslate\publish_portable.ps1
+
+3. Cach phat hanh moi khi ban nang cap ban moi (v1.1.0, v1.2.0...):
+   - Buoc 1: Mo file D:\Dev\QDeepTranslate\src\QDeepTranslate\QDeepTranslate.csproj
+             Tang dong <Version>1.0.0</Version> len <Version>1.1.0</Version>
+   - Buoc 2: Chay lai publish_portable.ps1 de xuat file QDeepTranslate.exe moi.
+             (Hoac chay publish_selfcontained.ps1 neu muon nguoi dung tai ve chay ngay khong can cai .NET 8).
+   - Buoc 3: Vao trang GitHub Repo cua ban -> muc "Releases" (ben phai) -> "Create a new release":
+             + Tag version: nhap v1.1.0 (nho co chu "v" hoac khong deu duoc, khop voi <Version>)
+             + Release title: QDeepTranslate v1.1.0
+             + Describe this release: viet ghi chu nhung diem moi (se hien trong app cua nguoi dung!)
+             + Keo tha file QDeepTranslate.exe vao o "Attach binaries..."
+             + Bam "Publish release".
+
+4. Nguoi dung cuoi se nhan duoc gi?
+   - Moi nguoi chi can chay QDeepTranslate.exe tren may ho.
+   - Khi mo app hoac vao Khay he thong -> Thong tin & Cap nhat -> bam "Kiem tra cap nhat":
+     + App tu hoi GitHub, thay ban moi v1.1.0 > v1.0.0 -> hien Changelog + nut xanh "Tai & Cap nhat ngay".
+     + Bam 1 lan, app tu tai .exe moi -> tu thay file -> tu mo lai app, GIU NGUYEN API Key & glossary.xlsx cua tung nguoi!

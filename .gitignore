@@ -1,0 +1,23 @@
+# Build artifacts & outputs
+bin/
+obj/
+dist/
+out/
+publish/
+QC_*dpi/
+
+# Visual Studio / Rider / VS Code user files
+.vs/
+.vscode/
+*.user
+*.suo
+*.pdb
+*.log
+_self_check.log
+
+# User secrets, portable runtime config & personal data (NEVER COMMIT!)
+settings.json
+*.env
+*.key
+*.pfx
+*.snk

@@ -1,0 +1,298 @@
+<Window x:Class="QDeepTranslate.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cài đặt QDeepTranslate v1.0"
+        Width="560"
+        Height="510"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#F8FAFC">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TabControl x:Name="MainTabControl" Grid.Row="0" Background="White" BorderBrush="#CBD5E1">
+            <!-- Tab 1: Phím tắt & Chuột -->
+            <TabItem Header="Phím tắt &amp; Chuột">
+                <StackPanel Margin="14" >
+                    <CheckBox x:Name="ChkEnableDoubleTap"
+                              Content="Kích hoạt dịch nhanh khi bấm đúp phím (mặc định Ctrl+C+C)"
+                              FontWeight="SemiBold"
+                              Margin="0,0,0,10"/>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="210"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Phím bấm đúp (Double-tap):" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="TxtDoubleTapHotkey" Height="24" VerticalContentAlignment="Center" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Ví dụ: Ctrl+C+C"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Độ trễ bấm đúp tối đa (ms):" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtDoubleTapThreshold" Height="24" VerticalContentAlignment="Center"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Phím dịch nhanh (tự copy):" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="TxtTranslateHotkey" Height="24" VerticalContentAlignment="Center" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Nhấn tổ hợp phím mới để đổi"/>
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Phím dịch &amp; thay thế tại chỗ:" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="TxtReplaceHotkey" Height="24" VerticalContentAlignment="Center" PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Phím chụp vùng OCR:" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="4" Grid.Column="1" x:Name="TxtOcrHotkey" Height="24" VerticalContentAlignment="Center" PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="Phím viết lại câu (Write):" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="5" Grid.Column="1" x:Name="TxtRewriteHotkey" Height="24" VerticalContentAlignment="Center" PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
+                    </Grid>
+
+                    <CheckBox x:Name="ChkMouseSelectionIcon"
+                              Content="Hiện icon nổi cạnh con trỏ khi bôi đen văn bản"
+                              Margin="0,4,0,8"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock Text="Tự ẩn icon nổi sau (ms):" VerticalAlignment="Center" Width="210"/>
+                        <TextBox x:Name="TxtAutoHideMs" Width="100" Height="24" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Mẹo: Nhấp vào ô phím tắt và bấm tổ hợp phím mới (vd: Ctrl+Q), hoặc gõ trực tiếp dạng Ctrl+C+C."
+                               FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                </StackPanel>
+            </TabItem>
+
+            <!-- Tab 2: Nguồn dịch & API -->
+            <TabItem Header="Nguồn dịch &amp; API">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="14">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="32"/>
+                                <RowDefinition Height="32"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Nguồn dịch mặc định:" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbActiveEngine" Height="24">
+                                <ComboBoxItem Content="Google (Miễn phí, không cần key)" Tag="Google"/>
+                                <ComboBoxItem Content="Bing (Miễn phí, không cần key)" Tag="Bing"/>
+                                <ComboBoxItem Content="AI Ngữ cảnh (Gemini / OpenAI)" Tag="AI"/>
+                            </ComboBox>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="AI Provider cho nút 'AI':" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbAiProvider" Height="24">
+                                <ComboBoxItem Content="Google Gemini" Tag="Gemini"/>
+                                <ComboBoxItem Content="OpenAI / Tương thích" Tag="OpenAI"/>
+                            </ComboBox>
+                        </Grid>
+
+                        <GroupBox Header="Google Gemini API (Dịch chuyên ngành + Viết lại câu + AI Vision OCR)" Padding="8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Mỗi người tự dùng Gmail cá nhân miễn phí: bấm 'Lấy Key miễn phí ↗' → Create API key → dán vào ô dưới → Kiểm tra. (Nếu có Google AI Ultra: bấm Claim monthly credits trong AI Studio để lên Paid Tier miễn phí, tự chọn model tốt nhất của tài khoản)."
+                                           FontSize="11" Foreground="#475569" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="28"/>
+                                        <RowDefinition Height="28"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Gemini API Key:" VerticalAlignment="Center"/>
+                                    <PasswordBox Grid.Row="0" Grid.Column="1" x:Name="PwdGemini" Height="23" VerticalContentAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Model:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtGeminiModel" Height="23" VerticalContentAlignment="Center"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Lấy Key miễn phí ↗" Padding="8,3" Margin="0,0,6,0" FontSize="11.5" Background="#EFF6FF" BorderBrush="#93C5FD" Click="BtnGetGeminiKey_Click"/>
+                                    <Button x:Name="BtnTestGemini" Content="Kiểm tra kết nối" Padding="8,3" FontSize="11.5" Click="BtnTestGemini_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtGeminiStatus" Margin="0,5,0,0" FontSize="11" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="OpenAI / Tương thích (tùy chọn)" Padding="8">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="28"/>
+                                        <RowDefinition Height="28"/>
+                                        <RowDefinition Height="28"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="API Key:" VerticalAlignment="Center"/>
+                                    <PasswordBox Grid.Row="0" Grid.Column="1" x:Name="PwdOpenAi" Height="23" VerticalContentAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Base URL:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtOpenAiBaseUrl" Height="23" VerticalContentAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Model:" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="TxtOpenAiModel" Height="23" VerticalContentAlignment="Center"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="BtnTestOpenAi" Content="Kiểm tra kết nối" Padding="8,3" FontSize="11.5" Click="BtnTestOpenAi_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtOpenAiStatus" Margin="0,5,0,0" FontSize="11" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 3: OCR & Glossary -->
+            <TabItem Header="OCR &amp; Glossary">
+                <StackPanel Margin="14">
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Chế độ OCR mặc định:" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbOcrMode" Height="24">
+                            <ComboBoxItem Content="Win OCR (Auto EN/JA - Tức thì)" Tag="WinAuto"/>
+                            <ComboBoxItem Content="Win OCR (Tiếng Anh)" Tag="WinEn"/>
+                            <ComboBoxItem Content="Win OCR (Tiếng Nhật)" Tag="WinJa"/>
+                            <ComboBoxItem Content="AI Vision (Tiếng Việt / Bản vẽ CAD)" Tag="AiVision"/>
+                        </ComboBox>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Ngôn ngữ Windows OCR sẵn có:" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" x:Name="TxtAvailableOcrLangs" VerticalAlignment="Center" Foreground="#2563EB" FontWeight="SemiBold"/>
+                    </Grid>
+
+                    <GroupBox Header="Từ điển thuật ngữ chuyên ngành (Glossary)" Padding="10">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtGlossaryPath" TextWrapping="Wrap" FontSize="11.5" Foreground="#334155" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="TxtGlossaryCount" FontWeight="SemiBold" Foreground="#16A34A" Margin="0,0,0,10"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Mở file glossary.xlsx" Padding="10,5" Margin="0,0,8,0" Click="BtnOpenGlossary_Click"/>
+                                <Button Content="Tải lại ngay" Padding="10,5" Click="BtnReloadGlossary_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="Hỗ trợ file .xlsx hoặc .csv đặt cạnh file .exe với 3 cột: Source | Target | Note. Có thể vừa mở bằng Excel vừa lưu để cập nhật tức thì."
+                                       FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </GroupBox>
+                </StackPanel>
+            </TabItem>
+
+            <!-- Tab 4: Giao diện & Loại trừ -->
+            <TabItem Header="Giao diện &amp; Hệ thống">
+                <StackPanel Margin="14">
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="32"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Giao diện Popup:" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbTheme" Height="24">
+                            <ComboBoxItem Content="Sáng (Light)" Tag="Light"/>
+                            <ComboBoxItem Content="Tối (Dark)" Tag="Dark"/>
+                        </ComboBox>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Cỡ chữ kết quả dịch:" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtFontSize" Height="24" VerticalContentAlignment="Center"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Tự đảo ngôn ngữ đích:" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Ngoài tiếng Việt → VI  |  Tiếng Việt → EN" VerticalAlignment="Center" Foreground="#475569"/>
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Khi bấm nút '×' trên Popup:" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Row="3" Grid.Column="1" x:Name="CmbCloseAction" Height="24">
+                            <ComboBoxItem Content="Ẩn về khay hệ thống (System Tray)" Tag="HideToTray"/>
+                            <ComboBoxItem Content="Thoát hẳn ứng dụng" Tag="ExitApp"/>
+                        </ComboBox>
+                    </Grid>
+
+                    <CheckBox x:Name="ChkShowSourcePreview" Content="Hiển thị ô văn bản nguồn ở đầu Popup" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="ChkRunAtStartup" Content="Khởi động cùng Windows" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Loại trừ ứng dụng không hiện icon nổi (cách nhau bởi dấu phẩy, không cần .exe):" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtExcludedProcesses" Height="26" VerticalContentAlignment="Center"/>
+                </StackPanel>
+            </TabItem>
+
+            <!-- Tab 5: Thông tin & Cập nhật -->
+            <TabItem Header="Thông tin">
+                <StackPanel Margin="14">
+                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                        <DockPanel LastChildFill="True">
+                            <Border Background="#2563EB" CornerRadius="5" Padding="8,3" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtAboutVersion" Text="v1.0.0" Foreground="White" FontWeight="Bold" FontSize="11.5"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock x:Name="TxtAboutTitle" Text="QDeepTranslate" FontSize="15" FontWeight="Bold" Foreground="#0F172A"/>
+                                <TextBlock x:Name="TxtAboutAuthor" Text="Tác giả: MEP Engineering Tools" FontSize="11.5" Foreground="#475569" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,10">
+                        <TextBlock FontSize="11" Foreground="#334155" TextWrapping="Wrap" LineHeight="17">
+                            <Run Text="Phím tắt nhanh: " FontWeight="SemiBold"/>
+                            <Run Text="Ctrl+C+C (Dịch nhanh) · Alt+W (Viết lại) · Alt+Q (Chụp OCR) · Ctrl+Shift+Q (Thay thế tại chỗ) · Ctrl+Cuộn (Đổi cỡ chữ) · Kéo góc dưới-phải (Co giãn khung)"/>
+                        </TextBlock>
+                    </Border>
+
+                    <GroupBox Header="Kiểm tra cập nhật (GitHub Releases)" Padding="10">
+                        <StackPanel>
+                            <CheckBox x:Name="ChkAutoCheckUpdates"
+                                      Content="Tự động kiểm tra bản mới ngầm khi khởi động"
+                                      Margin="0,0,0,8"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button x:Name="BtnCheckUpdate" Content="Kiểm tra cập nhật" Padding="10,4" Margin="0,0,6,0" FontSize="11.5" Click="BtnCheckUpdate_Click"/>
+                                <Button x:Name="BtnInstallUpdate" Content="Tải &amp; Cập nhật ngay" Padding="10,4" Margin="0,0,6,0" FontSize="11.5" Background="#16A34A" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Visibility="Collapsed" Click="BtnInstallUpdate_Click"/>
+                                <Button x:Name="BtnOpenReleasePage" Content="Trang phát hành ↗" Padding="8,4" FontSize="11.5" Visibility="Collapsed" Click="BtnOpenReleasePage_Click"/>
+                            </StackPanel>
+
+                            <ProgressBar x:Name="PbUpdateProgress" Height="6" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,5"/>
+                            <TextBlock x:Name="TxtUpdateStatus" FontSize="11.5" TextWrapping="Wrap" Foreground="#475569" Margin="0,0,0,6"/>
+
+                            <TextBox x:Name="TxtReleaseNotes"
+                                     Height="68"
+                                     IsReadOnly="True"
+                                     Background="#F8FAFC"
+                                     BorderBrush="#E2E8F0"
+                                     FontSize="11"
+                                     Padding="6,4"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </GroupBox>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Hủy" Width="85" Height="30" Margin="0,0,8,0" Click="BtnCancel_Click"/>
+            <Button Content="Lưu cài đặt" Width="110" Height="30" Background="#2563EB" Foreground="White" FontWeight="SemiBold" Click="BtnSave_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

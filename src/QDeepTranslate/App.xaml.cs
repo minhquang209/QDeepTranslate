@@ -1,0 +1,435 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Windows;
+using QDeepTranslate.Native;
+using QDeepTranslate.Services;
+using QDeepTranslate.Services.Ocr;
+using QDeepTranslate.UI;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
+using Wpf = System.Windows;
+
+namespace QDeepTranslate;
+
+public partial class App : Wpf.Application
+{
+    private Mutex? _singleInstanceMutex;
+    private Forms.NotifyIcon? _trayIcon;
+    private Drawing.Icon? _trayDrawingIcon;
+
+    private SettingsService? _settings;
+    private GlossaryService? _glossary;
+    private TranslationOrchestrator? _orchestrator;
+    private WindowsOcrService? _windowsOcr;
+    private ClipboardCaptureService? _clipboard;
+    private GlobalHookService? _hooks;
+
+    private FloatingIconWindow? _floatingIcon;
+    private TranslationPopupWindow? _popup;
+    private SettingsWindow? _settingsWindow;
+    private Forms.ToolStripMenuItem? _mouseIconToggleItem;
+    private bool _ocrActive;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        if (e.Args.Any(a => string.Equals(a, "--self-check", StringComparison.OrdinalIgnoreCase)))
+        {
+            int code = RunSelfCheck();
+            Shutdown(code);
+            return;
+        }
+
+        int qcIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--render-qc", StringComparison.OrdinalIgnoreCase));
+        if (qcIdx >= 0)
+        {
+            string outDir = qcIdx + 1 < e.Args.Length && !e.Args[qcIdx + 1].StartsWith("--")
+                ? e.Args[qcIdx + 1]
+                : Path.Combine(AppContext.BaseDirectory, "qc_renders");
+            double dpi = 300;
+            int dpiIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--dpi", StringComparison.OrdinalIgnoreCase));
+            if (dpiIdx >= 0 && dpiIdx + 1 < e.Args.Length && double.TryParse(e.Args[dpiIdx + 1], out double parsedDpi))
+                dpi = parsedDpi;
+
+            int code = UiQcRenderer.RenderAll(outDir, dpi);
+            Shutdown(code);
+            return;
+        }
+
+        _singleInstanceMutex = new Mutex(true, @"Local\QDeepTranslate_SingleInstance_v1", out bool isNew);
+        if (!isNew)
+        {
+            Wpf.MessageBox.Show("QDeepTranslate đang chạy dưới khay hệ thống (System Tray).", "QDeepTranslate",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+
+        _settings = new SettingsService();
+        _glossary = new GlossaryService(preferredFileName: _settings.Current.GlossaryFileName);
+        _orchestrator = new TranslationOrchestrator(_settings, _glossary);
+        _windowsOcr = new WindowsOcrService();
+        _clipboard = new ClipboardCaptureService();
+
+        _floatingIcon = new FloatingIconWindow();
+        _floatingIcon.IconClicked += async (_, pt) => await HandleFloatingIconClickedAsync(pt);
+
+        _popup = new TranslationPopupWindow(_orchestrator, _settings, _clipboard);
+        _popup.OpenApiSettingsRequested += (_, _) => OpenSettings(initialTab: 1);
+        _popup.ExitAppRequested += (_, _) => ExitApplication();
+
+        _hooks = new GlobalHookService(Dispatcher, _settings.Current);
+        _hooks.DoubleTapTriggered += async (_, _) => await HandleDoubleTapAsync();
+        _hooks.TranslateHotkeyTriggered += async (_, _) => await HandleTranslateHotkeyAsync();
+        _hooks.ReplaceHotkeyTriggered += async (_, _) => await HandleReplaceHotkeyAsync();
+        _hooks.OcrHotkeyTriggered += async (_, _) => await HandleOcrAsync();
+        _hooks.RewriteHotkeyTriggered += async (_, _) => await HandleRewriteHotkeyAsync();
+        _hooks.MouseTextSelected += (_, pt) => HandleMouseSelected(pt);
+        _hooks.MouseActivityOutside += (_, pt) =>
+        {
+            if (_floatingIcon != null && _floatingIcon.IsVisible && !_floatingIcon.ContainsPhysicalPoint(pt))
+                _floatingIcon.HideIcon();
+        };
+
+        _settings.SettingsChanged += (_, updated) =>
+        {
+            _hooks?.UpdateSettings(updated);
+            if (_mouseIconToggleItem != null)
+                _mouseIconToggleItem.Checked = updated.EnableMouseSelectionIcon;
+        };
+
+        InitializeTrayIcon();
+        _hooks.Start();
+
+        _ = CheckForUpdatesSilentlyAsync();
+    }
+
+    private int RunSelfCheck()
+    {
+        try
+        {
+            var settings = new SettingsService();
+            using var glossary = new GlossaryService(preferredFileName: settings.Current.GlossaryFileName, watchForChanges: false);
+            var ocr = new WindowsOcrService();
+            var ocrLangs = ocr.GetAvailableLanguages();
+            var monitors = MonitorDpiHelper.EnumerateMonitors();
+
+            var summary =
+                $"QDeepTranslate Self-Check OK\n" +
+                $"PrimaryTrigger={settings.Current.DoubleTapHotkey} (Enabled={settings.Current.EnableDoubleCtrlC})\n" +
+                $"RewriteHotkey={settings.Current.RewriteHotkey}\n" +
+                $"GlossaryPath={glossary.ActiveFilePath} (Count={glossary.Count})\n" +
+                $"WindowsOcrLangs={string.Join(",", ocrLangs)}\n" +
+                $"Monitors={monitors.Count} ({string.Join("; ", monitors.Select(m => $"{m.Bounds.Width}x{m.Bounds.Height}@{m.DpiScale:0.##}x"))})";
+
+            Console.WriteLine(summary);
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "_self_check.log"), summary);
+            return glossary.Count > 0 && monitors.Count > 0 ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Self-Check FAILED: {ex}");
+            return 1;
+        }
+    }
+
+    private void InitializeTrayIcon()
+    {
+        _trayDrawingIcon = CreateVectorTrayIcon();
+        var menu = new Forms.ContextMenuStrip();
+
+        var quickItem = new Forms.ToolStripMenuItem("Dịch nhanh (mở hộp nhập)");
+        quickItem.Click += async (_, _) => await OpenManualTranslateAsync();
+
+        var ocrItem = new Forms.ToolStripMenuItem($"Chụp màn hình OCR ({_settings!.Current.OcrHotkey})");
+        ocrItem.Click += async (_, _) => await HandleOcrAsync();
+
+        var writeItem = new Forms.ToolStripMenuItem($"Viết lại câu - Write ({_settings.Current.RewriteHotkey})");
+        writeItem.Click += async (_, _) => await HandleRewriteHotkeyAsync();
+
+        _mouseIconToggleItem = new Forms.ToolStripMenuItem("Bật icon nổi khi bôi đen")
+        {
+            Checked = _settings.Current.EnableMouseSelectionIcon,
+            CheckOnClick = true
+        };
+        _mouseIconToggleItem.CheckedChanged += (_, _) =>
+        {
+            if (_settings == null) return;
+            _settings.Current.EnableMouseSelectionIcon = _mouseIconToggleItem.Checked;
+            _settings.Save(_settings.Current);
+        };
+
+        var settingsItem = new Forms.ToolStripMenuItem("Cài đặt...");
+        settingsItem.Click += (_, _) => OpenSettings();
+
+        var aboutItem = new Forms.ToolStripMenuItem("Thông tin & Cập nhật...");
+        aboutItem.Click += (_, _) => OpenSettings(initialTab: 4);
+
+        var exitItem = new Forms.ToolStripMenuItem("Thoát");
+        exitItem.Click += (_, _) => ExitApplication();
+
+        menu.Items.Add(quickItem);
+        menu.Items.Add(ocrItem);
+        menu.Items.Add(writeItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(_mouseIconToggleItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(aboutItem);
+        menu.Items.Add(exitItem);
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Icon = _trayDrawingIcon,
+            Text = $"QDeepTranslate ({_settings.Current.DoubleTapHotkey})",
+            Visible = true,
+            ContextMenuStrip = menu
+        };
+
+        _trayIcon.DoubleClick += async (_, _) => await OpenManualTranslateAsync();
+    }
+
+    private void HandleMouseSelected(PhysicalPoint pt)
+    {
+        if (_ocrActive || _settings == null || _floatingIcon == null) return;
+        if (_popup != null && _popup.IsVisible) return;
+
+        bool dark = string.Equals(_settings.Current.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
+        _floatingIcon.ShowNearPoint(pt, _settings.Current.MouseIconAutoHideMs, dark);
+    }
+
+    private async Task HandleFloatingIconClickedAsync(PhysicalPoint anchorPt)
+    {
+        if (_clipboard == null || _popup == null) return;
+        string? text = await _clipboard.CaptureSelectionAsync();
+        if (string.IsNullOrWhiteSpace(text)) return;
+        await _popup.ShowAndTranslateAsync(text, anchorPt);
+    }
+
+    private async Task HandleDoubleTapAsync()
+    {
+        if (_clipboard == null || _popup == null || _floatingIcon == null) return;
+        _floatingIcon.HideIcon();
+
+        var pt = MonitorDpiHelper.GetCursorPhysicalPosition();
+        string? text = await _clipboard.ReadCurrentClipboardTextAsync(initialWaitMs: 35);
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        await _popup.ShowAndTranslateAsync(text, pt);
+    }
+
+    private async Task HandleTranslateHotkeyAsync()
+    {
+        if (_clipboard == null || _popup == null || _floatingIcon == null) return;
+        _floatingIcon.HideIcon();
+
+        var pt = MonitorDpiHelper.GetCursorPhysicalPosition();
+        string? text = await _clipboard.CaptureSelectionAsync();
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        await _popup.ShowAndTranslateAsync(text, pt);
+    }
+
+    private async Task HandleRewriteHotkeyAsync()
+    {
+        if (_clipboard == null || _popup == null || _floatingIcon == null) return;
+        _floatingIcon.HideIcon();
+
+        var pt = MonitorDpiHelper.GetCursorPhysicalPosition();
+        string? text = await _clipboard.CaptureSelectionAsync();
+        await _popup.ShowAndRewriteAsync(text ?? string.Empty, pt, focusInput: string.IsNullOrWhiteSpace(text));
+    }
+
+    private async Task HandleReplaceHotkeyAsync()
+    {
+        if (_clipboard == null || _orchestrator == null || _floatingIcon == null) return;
+        _floatingIcon.HideIcon();
+
+        string? text = await _clipboard.CaptureSelectionAsync();
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        var res = await _orchestrator.TranslateAsync(text);
+        if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
+        {
+            await _clipboard.ReplaceSelectionAsync(res.TranslatedText);
+        }
+        else if (_popup != null)
+        {
+            var pt = MonitorDpiHelper.GetCursorPhysicalPosition();
+            _popup.ShowPrecomputedResult(text, res, pt);
+        }
+    }
+
+    private async Task HandleOcrAsync()
+    {
+        if (_ocrActive || _settings == null || _windowsOcr == null || _orchestrator == null || _popup == null)
+            return;
+
+        _ocrActive = true;
+        _floatingIcon?.HideIcon();
+
+        try
+        {
+            string defaultMode = _settings.Current.DefaultOcrMode == "AiVision"
+                ? "AiVision"
+                : _settings.Current.WindowsOcrLanguage switch
+                {
+                    "en-US" => "WinEn",
+                    "ja" => "WinJa",
+                    _ => "WinAuto"
+                };
+
+            var outcome = await OcrSnipCoordinator.CaptureAndSelectAsync(defaultMode);
+            if (outcome.Cancelled || outcome.CroppedBitmap == null)
+                return;
+
+            using var bmp = outcome.CroppedBitmap;
+
+            if (outcome.Mode == "AiVision")
+            {
+                await RunAiVisionOcrAsync(bmp, outcome.AnchorPoint);
+                return;
+            }
+
+            string ocrLang = outcome.Mode switch
+            {
+                "WinEn" => "en-US",
+                "WinJa" => "ja",
+                _ => "auto"
+            };
+
+            var ocrRes = await _windowsOcr.RecognizeAsync(bmp, ocrLang);
+
+            // Smart auto-upgrade: when WinAuto hits garbled Vietnamese/mixed text and AI is configured, use AI Vision OCR
+            if (outcome.Mode == "WinAuto" &&
+                _orchestrator.AiEngine.IsConfigured() &&
+                (!ocrRes.Success || string.IsNullOrWhiteSpace(ocrRes.Text) || WindowsOcrService.LooksLikeGarbledVietnamese(ocrRes.Text)))
+            {
+                await RunAiVisionOcrAsync(bmp, outcome.AnchorPoint);
+                return;
+            }
+
+            if (!ocrRes.Success || string.IsNullOrWhiteSpace(ocrRes.Text))
+            {
+                string msg = ocrRes.ErrorMessage ?? "Không nhận diện được chữ trong vùng đã chọn. Hãy thử chế độ AI Vision.";
+                _popup.ShowPrecomputedResult(
+                    "[OCR]",
+                    new Models.TranslationResult { Success = false, ErrorMessage = msg, EngineUsed = "OCR" },
+                    outcome.AnchorPoint);
+                return;
+            }
+
+            await _popup.ShowAndTranslateAsync(ocrRes.Text, outcome.AnchorPoint);
+        }
+        finally
+        {
+            _ocrActive = false;
+        }
+    }
+
+    private async Task RunAiVisionOcrAsync(Drawing.Bitmap bmp, PhysicalPoint anchorPoint)
+    {
+        if (_orchestrator == null || _popup == null) return;
+        byte[] pngBytes = ScreenCaptureService.BitmapToPngBytes(bmp);
+        _popup.ShowPrecomputedResult(
+            "[AI Vision OCR]",
+            new Models.TranslationResult { Success = true, TranslatedText = "Đang đọc ảnh & dịch bằng AI Vision...", EngineUsed = "AI" },
+            anchorPoint);
+
+        var aiResult = await _orchestrator.TranslateImageWithAiAsync(pngBytes);
+        _popup.ShowPrecomputedResult(aiResult.ExtractedSourceText ?? "[AI Vision OCR]", aiResult, anchorPoint);
+    }
+
+    private async Task OpenManualTranslateAsync()
+    {
+        if (_popup == null) return;
+        var pt = MonitorDpiHelper.GetCursorPhysicalPosition();
+        await _popup.ShowAndTranslateAsync(string.Empty, pt, focusInput: true);
+    }
+
+    private void OpenSettings(int? initialTab = null)
+    {
+        if (_settings == null || _glossary == null || _windowsOcr == null) return;
+
+        if (_settingsWindow != null && _settingsWindow.IsVisible)
+        {
+            if (initialTab.HasValue) _settingsWindow.SelectTab(initialTab.Value);
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(_settings, _glossary, _windowsOcr);
+        _settingsWindow.ExitForUpdateRequested += (_, _) => ExitApplication();
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        if (initialTab.HasValue) _settingsWindow.SelectTab(initialTab.Value);
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private async Task CheckForUpdatesSilentlyAsync()
+    {
+        if (_settings == null || !_settings.Current.AutoCheckUpdates) return;
+        string repo = UpdateService.ResolveEffectiveRepo(_settings.Current.UpdateGitHubRepo);
+        if (string.IsNullOrWhiteSpace(repo)) return;
+
+        try
+        {
+            await Task.Delay(5000);
+            var res = await UpdateService.CheckForUpdatesAsync(repo);
+            if (res.Success && res.HasUpdate)
+            {
+                _trayIcon?.ShowBalloonTip(
+                    4000,
+                    "QDeepTranslate — Có bản mới!",
+                    $"Đã có phiên bản v{res.LatestVersion}. Chuột phải icon → Thông tin & Cập nhật để nâng cấp.",
+                    Forms.ToolTipIcon.Info);
+            }
+        }
+        catch { }
+    }
+
+    private void ExitApplication()
+    {
+        _hooks?.Dispose();
+        _glossary?.Dispose();
+        if (_trayIcon != null)
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+        }
+        _trayDrawingIcon?.Dispose();
+        _singleInstanceMutex?.Dispose();
+        Shutdown(0);
+    }
+
+    private static Drawing.Icon CreateVectorTrayIcon()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Drawing.Color.Transparent);
+
+        using var bgBrush = new SolidBrush(Drawing.Color.FromArgb(37, 99, 235));
+        using var path = new GraphicsPath();
+        int r = 7;
+        path.AddArc(1, 1, r * 2, r * 2, 180, 90);
+        path.AddArc(30 - r * 2, 1, r * 2, r * 2, 270, 90);
+        path.AddArc(30 - r * 2, 30 - r * 2, r * 2, r * 2, 0, 90);
+        path.AddArc(1, 30 - r * 2, r * 2, r * 2, 90, 90);
+        path.CloseFigure();
+        g.FillPath(bgBrush, path);
+
+        using var pen = new Pen(Drawing.Color.White, 3.2f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
+        g.DrawEllipse(pen, 8, 7, 14, 14);
+        g.DrawLine(pen, 19, 18, 24, 24);
+
+        return Drawing.Icon.FromHandle(bmp.GetHicon());
+    }
+}

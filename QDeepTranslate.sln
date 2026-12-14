@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{123CAB1A-AC9F-4A47-AB46-B1C5BA298B32}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QDeepTranslate", "src\QDeepTranslate\QDeepTranslate.csproj", "{B3915C56-E0C6-4625-80CA-977FBAA642A5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F40F2B17-ADA5-4640-BEE6-808C67A93E7A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QDeepTranslate.Tests", "tests\QDeepTranslate.Tests\QDeepTranslate.Tests.csproj", "{CF455E7B-EEF0-4643-A994-43CC88CF1D17}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B3915C56-E0C6-4625-80CA-977FBAA642A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3915C56-E0C6-4625-80CA-977FBAA642A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3915C56-E0C6-4625-80CA-977FBAA642A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3915C56-E0C6-4625-80CA-977FBAA642A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CF455E7B-EEF0-4643-A994-43CC88CF1D17}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CF455E7B-EEF0-4643-A994-43CC88CF1D17}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CF455E7B-EEF0-4643-A994-43CC88CF1D17}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CF455E7B-EEF0-4643-A994-43CC88CF1D17}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B3915C56-E0C6-4625-80CA-977FBAA642A5} = {123CAB1A-AC9F-4A47-AB46-B1C5BA298B32}
+		{CF455E7B-EEF0-4643-A994-43CC88CF1D17} = {F40F2B17-ADA5-4640-BEE6-808C67A93E7A}
+	EndGlobalSection
+EndGlobal

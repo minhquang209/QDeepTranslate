@@ -1,0 +1,57 @@
+<Window x:Class="QDeepTranslate.UI.OcrSnipOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Cursor="Cross"
+        KeyDown="Window_KeyDown">
+    <Grid>
+        <Image x:Name="ScreenshotImage" Stretch="Fill" SnapsToDevicePixels="True"/>
+
+        <!-- Dark scrim -->
+        <Canvas x:Name="OverlayCanvas"
+                Background="#55000000"
+                MouseLeftButtonDown="OverlayCanvas_MouseLeftButtonDown"
+                MouseMove="OverlayCanvas_MouseMove"
+                MouseLeftButtonUp="OverlayCanvas_MouseLeftButtonUp">
+
+            <Border x:Name="SelectionBox"
+                    Visibility="Collapsed"
+                    BorderBrush="#38BDF8"
+                    BorderThickness="2"
+                    Background="#2238BDF8"/>
+
+            <Border x:Name="SizeBadge"
+                    Visibility="Collapsed"
+                    Background="#0F172A"
+                    CornerRadius="4"
+                    Padding="6,2">
+                <TextBlock x:Name="TxtSize" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+            </Border>
+        </Canvas>
+
+        <!-- Floating OCR Mode Toolbar (shown on primary/active monitor) -->
+        <Border x:Name="ModeToolbar"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,18,0,0"
+                Background="#E60F172A"
+                BorderBrush="#475569"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="8,5"
+                Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Chế độ OCR:" Foreground="#94A3B8" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Button x:Name="BtnWinAuto" Content="Win OCR (Auto)" Margin="2,0" Padding="8,3" FontSize="11.5" Click="ModeBtn_Click" Tag="WinAuto"/>
+                <Button x:Name="BtnWinEn" Content="Win (EN)" Margin="2,0" Padding="8,3" FontSize="11.5" Click="ModeBtn_Click" Tag="WinEn"/>
+                <Button x:Name="BtnWinJa" Content="Win (JA)" Margin="2,0" Padding="8,3" FontSize="11.5" Click="ModeBtn_Click" Tag="WinJa"/>
+                <Button x:Name="BtnAiVision" Content="AI Vision (VI/CAD)" Margin="2,0" Padding="8,3" FontSize="11.5" Click="ModeBtn_Click" Tag="AiVision"/>
+                <TextBlock Text=" | Kéo chọn vùng · Esc hủy" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" Margin="6,0,2,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
