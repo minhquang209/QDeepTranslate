@@ -10,16 +10,27 @@ public sealed class AiLlmEngine : ITranslationEngine
 {
     private readonly HttpClient _http;
     private readonly SettingsService _settings;
+    private readonly TimeSpan _textPerAttemptTimeout;
+    private readonly TimeSpan _textTotalTimeout;
     private string? _cachedWorkingGeminiModel;
+    private IReadOnlyList<string>? _cachedDiscoveredModels;
+    private DateTimeOffset _cachedModelsAt = DateTimeOffset.MinValue;
+    private string? _cachedModelsApiKey;
 
     public string Name => "AI";
     public string DisplayName => "AI";
     public bool RequiresApiKey => true;
 
-    public AiLlmEngine(HttpClient httpClient, SettingsService settings)
+    public AiLlmEngine(
+        HttpClient httpClient,
+        SettingsService settings,
+        TimeSpan? textPerAttemptTimeout = null,
+        TimeSpan? textTotalTimeout = null)
     {
         _http = httpClient;
         _settings = settings;
+        _textPerAttemptTimeout = textPerAttemptTimeout ?? TimeSpan.FromSeconds(5.0);
+        _textTotalTimeout = textTotalTimeout ?? TimeSpan.FromSeconds(12.0);
     }
 
     public bool IsConfigured() =>
@@ -39,7 +50,13 @@ public sealed class AiLlmEngine : ITranslationEngine
         return preferred;
     }
 
-    public async Task<TranslationResult> TranslateAsync(TranslationRequest request, CancellationToken ct = default)
+    public Task<TranslationResult> TranslateAsync(TranslationRequest request, CancellationToken ct = default) =>
+        TranslateAsync(request, null, ct);
+
+    public async Task<TranslationResult> TranslateAsync(
+        TranslationRequest request,
+        Action<string>? onStatus,
+        CancellationToken ct = default)
     {
         string provider = ResolveActiveProvider();
         string systemPrompt = BuildTextPrompt(request.TargetLanguage, request.GlossaryMatches);
@@ -47,7 +64,7 @@ public sealed class AiLlmEngine : ITranslationEngine
         if (provider == "OpenAI")
             return await CallOpenAiTextAsync(request, systemPrompt, ct);
 
-        return await CallGeminiTextAsync(request, systemPrompt, ct);
+        return await CallGeminiTextAsync(request, systemPrompt, onStatus, ct);
     }
 
     public async Task<TranslationResult> TranslateImageAsync(
@@ -71,13 +88,23 @@ public sealed class AiLlmEngine : ITranslationEngine
             .Where(g => extracted.Contains(g.Source, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
+        string normalizedReqTarget = string.IsNullOrWhiteSpace(targetLanguage)
+            ? "vi"
+            : targetLanguage.Trim().ToLowerInvariant();
+        string resolvedTarget = normalizedReqTarget == "vi"
+            ? LanguageDetector.ResolveTargetLanguage(
+                extracted,
+                _settings.Current.PrimaryTargetLanguage,
+                _settings.Current.SecondaryTargetLanguage)
+            : normalizedReqTarget;
+
         return new TranslationResult
         {
             Success = true,
             ExtractedSourceText = extracted,
             TranslatedText = translated,
             DetectedSourceLanguage = LanguageDetector.Detect(extracted),
-            TargetLanguage = targetLanguage,
+            TargetLanguage = resolvedTarget,
             EngineUsed = result.EngineUsed,
             MatchedGlossary = matched
         };
@@ -88,7 +115,8 @@ public sealed class AiLlmEngine : ITranslationEngine
         string styleKey,
         IReadOnlyList<GlossaryEntry> glossaryMatches,
         string? targetLangOverride = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onStatus = null)
     {
         if (string.IsNullOrWhiteSpace(sourceText))
             return new TranslationResult { Success = true, EngineUsed = "Write" };
@@ -113,7 +141,7 @@ public sealed class AiLlmEngine : ITranslationEngine
 
         var result = provider == "OpenAI"
             ? await CallOpenAiTextAsync(request, systemPrompt, ct)
-            : await CallGeminiTextAsync(request, systemPrompt, ct);
+            : await CallGeminiTextAsync(request, systemPrompt, onStatus, ct);
 
         return new TranslationResult
         {
@@ -127,7 +155,11 @@ public sealed class AiLlmEngine : ITranslationEngine
         };
     }
 
-    private async Task<TranslationResult> CallGeminiTextAsync(TranslationRequest request, string systemPrompt, CancellationToken ct)
+    private async Task<TranslationResult> CallGeminiTextAsync(
+        TranslationRequest request,
+        string systemPrompt,
+        Action<string>? onStatus,
+        CancellationToken ct)
     {
         string key = _settings.GetGeminiApiKey();
         if (string.IsNullOrWhiteSpace(key))
@@ -140,7 +172,15 @@ public sealed class AiLlmEngine : ITranslationEngine
             generationConfig = new { temperature = 0.1 }
         };
 
-        return await ExecuteGeminiWithAutoFallbackAsync(key, body, request.TargetLanguage, request.GlossaryMatches, TimeSpan.FromSeconds(6.5), ct);
+        return await ExecuteGeminiWithAutoFallbackAsync(
+            key,
+            body,
+            request.TargetLanguage,
+            request.GlossaryMatches,
+            _textPerAttemptTimeout,
+            _textTotalTimeout,
+            onStatus,
+            ct);
     }
 
     private async Task<TranslationResult> CallGeminiVisionAsync(
@@ -170,7 +210,44 @@ public sealed class AiLlmEngine : ITranslationEngine
             generationConfig = new { temperature = 0.1 }
         };
 
-        return await ExecuteGeminiWithAutoFallbackAsync(key, body, targetLanguage, glossaryHint, TimeSpan.FromSeconds(18), ct);
+        return await ExecuteGeminiWithAutoFallbackAsync(
+            key,
+            body,
+            targetLanguage,
+            glossaryHint,
+            TimeSpan.FromSeconds(15.0),
+            TimeSpan.FromSeconds(24.0),
+            null,
+            ct);
+    }
+
+    private async Task<IReadOnlyList<string>> GetCachedRankedCandidatesAsync(
+        string apiKey,
+        string? excludeModel,
+        CancellationToken ct)
+    {
+        if (_cachedDiscoveredModels != null &&
+            string.Equals(_cachedModelsApiKey, apiKey, StringComparison.Ordinal) &&
+            DateTimeOffset.UtcNow - _cachedModelsAt < TimeSpan.FromMinutes(10))
+        {
+            return _cachedDiscoveredModels
+                .Where(m => string.IsNullOrEmpty(excludeModel) || !string.Equals(m, excludeModel, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        using var listCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        listCts.CancelAfter(TimeSpan.FromSeconds(4));
+        var discovered = await GeminiModelResolver.GetRankedCandidatesAsync(_http, apiKey, excludeModel: null, ct: listCts.Token);
+        if (discovered.Count > 0)
+        {
+            _cachedDiscoveredModels = discovered;
+            _cachedModelsApiKey = apiKey;
+            _cachedModelsAt = DateTimeOffset.UtcNow;
+        }
+
+        return discovered
+            .Where(m => string.IsNullOrEmpty(excludeModel) || !string.Equals(m, excludeModel, StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 
     private async Task<TranslationResult> ExecuteGeminiWithAutoFallbackAsync(
@@ -179,10 +256,16 @@ public sealed class AiLlmEngine : ITranslationEngine
         string targetLang,
         IReadOnlyList<GlossaryEntry> glossary,
         TimeSpan perAttemptTimeout,
+        TimeSpan totalTimeout,
+        Action<string>? onStatus,
         CancellationToken ct)
     {
+        const int maxAttempts = 3;
         try
         {
+            using var totalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            totalCts.CancelAfter(totalTimeout);
+
             var jsonPayload = JsonSerializer.Serialize(body);
             string configured = _settings.Current.GeminiModel?.Trim() ?? "auto";
             bool isAutoModel = string.IsNullOrWhiteSpace(configured) || string.Equals(configured, "auto", StringComparison.OrdinalIgnoreCase);
@@ -197,10 +280,8 @@ public sealed class AiLlmEngine : ITranslationEngine
                 if (!string.IsNullOrWhiteSpace(_cachedWorkingGeminiModel))
                     candidates.Add(_cachedWorkingGeminiModel);
 
-                using var listCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                listCts.CancelAfter(TimeSpan.FromSeconds(5));
-                var discovered = await GeminiModelResolver.GetRankedCandidatesAsync(_http, apiKey, ct: listCts.Token);
-                foreach (var d in discovered.Take(5))
+                var discovered = await GetCachedRankedCandidatesAsync(apiKey, null, totalCts.Token);
+                foreach (var d in discovered.Take(maxAttempts))
                 {
                     if (!candidates.Contains(d, StringComparer.OrdinalIgnoreCase))
                         candidates.Add(d);
@@ -210,17 +291,19 @@ public sealed class AiLlmEngine : ITranslationEngine
             TranslationResult? lastFailure = null;
             bool expandedFallback = false;
             bool explicitModelDeprecated = false;
+            int attempts = 0;
 
-            for (int i = 0; i < candidates.Count; i++)
+            for (int i = 0; i < candidates.Count && attempts < maxAttempts; i++)
             {
-                if (ct.IsCancellationRequested) break;
+                if (totalCts.IsCancellationRequested) break;
 
+                attempts++;
                 string model = candidates[i];
                 TranslationResult? okResult = null;
                 int statusCode = 0;
                 string rawError = string.Empty;
 
-                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(totalCts.Token);
                 attemptCts.CancelAfter(perAttemptTimeout);
 
                 try
@@ -261,23 +344,23 @@ public sealed class AiLlmEngine : ITranslationEngine
                 if (i == 0 && !isAutoModel && isDeprecatedOrMissing)
                     explicitModelDeprecated = true;
 
-                bool shouldFallback = isDeprecatedOrMissing || statusCode is 408 or 500 or 503;
+                bool shouldFallback = isDeprecatedOrMissing || statusCode is 408 or 429 or 500 or 503;
 
-                if (shouldFallback && !expandedFallback)
+                if (!shouldFallback || attempts >= maxAttempts || totalCts.IsCancellationRequested)
+                    break;
+
+                if (i == 0)
+                    onStatus?.Invoke($"Model {model} bận/chậm, đang thử model dự phòng...");
+
+                if (!expandedFallback)
                 {
                     expandedFallback = true;
-                    using var listCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    listCts.CancelAfter(TimeSpan.FromSeconds(5));
-                    var discovered = await GeminiModelResolver.GetRankedCandidatesAsync(_http, apiKey, excludeModel: model, ct: listCts.Token);
-                    foreach (var alt in discovered.Take(5))
+                    var discovered = await GetCachedRankedCandidatesAsync(apiKey, model, totalCts.Token);
+                    foreach (var alt in discovered.Take(maxAttempts))
                     {
                         if (!candidates.Contains(alt, StringComparer.OrdinalIgnoreCase))
                             candidates.Add(alt);
                     }
-                }
-                else if (!shouldFallback)
-                {
-                    break;
                 }
             }
 
@@ -292,6 +375,16 @@ public sealed class AiLlmEngine : ITranslationEngine
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return new TranslationResult
+            {
+                Success = false,
+                EngineUsed = "AI (Gemini)",
+                TargetLanguage = targetLang,
+                ErrorMessage = $"Gemini phản hồi quá {totalTimeout.TotalSeconds:0}s (timeout). Hãy thử lại."
+            };
         }
         catch (Exception ex)
         {
@@ -322,10 +415,20 @@ public sealed class AiLlmEngine : ITranslationEngine
             return (null, (int)resp.StatusCode, json);
 
         using var doc = JsonDocument.Parse(json);
-        var parts = doc.RootElement
-            .GetProperty("candidates")[0]
-            .GetProperty("content")
-            .GetProperty("parts");
+        if (!doc.RootElement.TryGetProperty("candidates", out var candArr) ||
+            candArr.ValueKind != JsonValueKind.Array ||
+            candArr.GetArrayLength() == 0)
+        {
+            return (null, 422, "Gemini không trả về kết quả (có thể bị giới hạn an toàn hoặc rỗng).");
+        }
+
+        var firstCand = candArr[0];
+        if (!firstCand.TryGetProperty("content", out var contentEl) ||
+            !contentEl.TryGetProperty("parts", out var parts) ||
+            parts.ValueKind != JsonValueKind.Array)
+        {
+            return (null, 422, "Gemini trả về phản hồi rỗng.");
+        }
 
         var sb = new StringBuilder();
         foreach (var part in parts.EnumerateArray())
@@ -336,10 +439,14 @@ public sealed class AiLlmEngine : ITranslationEngine
                 sb.Append(txtProp.GetString());
         }
 
+        string text = sb.ToString().Trim();
+        if (string.IsNullOrWhiteSpace(text))
+            return (null, 422, "Gemini trả về nội dung rỗng.");
+
         var ok = new TranslationResult
         {
             Success = true,
-            TranslatedText = sb.ToString().Trim(),
+            TranslatedText = text,
             TargetLanguage = targetLang,
             EngineUsed = "AI (Gemini)",
             MatchedGlossary = glossary
@@ -503,6 +610,7 @@ public sealed class AiLlmEngine : ITranslationEngine
 
         var sb = new StringBuilder();
         sb.Append($"You are an expert technical translator (MEP, construction, engineering, business). Translate the user's text accurately and naturally into {langLabel}. ");
+        sb.Append($"If the input mixes multiple languages (for example Vietnamese, English, and Japanese), translate and unify the ENTIRE text cleanly into {langLabel} while preserving equipment tags, codes, numbers, and units. ");
         sb.Append("Output ONLY the translated text, preserving line breaks, units, numbers, and formatting. Do not add explanations or quotes.");
 
         if (glossary.Count > 0)
@@ -542,7 +650,9 @@ public sealed class AiLlmEngine : ITranslationEngine
         else if (LanguageDetector.DetectDetailed(sourceText).IsMixed)
         {
             sb.Append("You are an expert editor and technical writer (like DeepL Write). The user's draft mixes English and Vietnamese. ");
-            sb.Append("Unify the ENTIRE text cleanly into ONE single natural language matching the dominant/opening framing language (for example, if it starts with an English phrase like \"I'd like to...\", rewrite the entire message in polished English; if it is primarily Vietnamese with technical terms, keep Vietnamese). ");
+            sb.Append("Unify the ENTIRE text cleanly into ONE single natural language matching the dominant grammar language: ");
+            sb.Append("if the sentence grammar is predominantly Vietnamese with embedded English technical terms (even if the first word is a technical loanword like 'Test', 'Check', 'Update', or 'Note'), rewrite and polish in Vietnamese while preserving standard technical terms/acronyms; ");
+            sb.Append("only rewrite into English when the sentence actually uses English clause grammar (such as 'I'd like to...', 'Please check...', 'We will...'). ");
         }
         else
         {
@@ -554,7 +664,9 @@ public sealed class AiLlmEngine : ITranslationEngine
                 "zh" => "Chinese",
                 _ => "the exact same language as the input"
             };
-            sb.Append($"You are an expert editor and technical writer (like DeepL Write). Polish and rewrite the user's text in {langHint}. Do NOT translate it into another language. ");
+            sb.Append($"You are an expert editor and technical writer (like DeepL Write). Polish and rewrite the user's text in {langHint}. Do NOT translate it into English or any other language. ");
+            if (detectedLang == "vi")
+                sb.Append("Preserve standard English technical terms and acronyms (such as unit test, timeout, fallback, HTTP 503, AHU, Chiller) where natural in Vietnamese technical writing. ");
         }
 
         sb.Append($"Style goal ({style.Label}): {style.Instruction} ");

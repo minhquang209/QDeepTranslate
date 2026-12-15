@@ -36,6 +36,16 @@ public static class LanguageDetector
         "match", "form", "good", "verify", "capacity", "supply", "temperature", "pressure", "cleanroom"
     };
 
+    private static readonly HashSet<string> VietnameseUnaccentedWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "anh", "ban", "bao", "can", "cao", "cho", "chua", "con", "co", "cua", "da", "de", "do", "du",
+        "em", "giao", "goi", "gui", "hai", "hay", "khi", "khong", "kiem", "la", "lam", "len", "loai", "luon",
+        "ma", "may", "minh", "moi", "muon", "nam", "nay", "nen", "neu", "ngay", "nguoi", "nha", "nhan", "nhieu",
+        "nhu", "noi", "nuoc", "ong", "qua", "quan", "quy", "ra", "rat", "roi", "san", "sang", "sau", "se", "so",
+        "tai", "tang", "tat", "theo", "them", "thi", "thu", "thua", "tien", "tinh", "toan", "toi", "tra", "tren",
+        "trong", "truoc", "tu", "va", "vao", "ve", "vi", "viec", "voi", "xem", "xin", "xong"
+    };
+
     public static LanguageProfile DetectDetailed(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -104,7 +114,7 @@ public static class LanguageDetector
                 if (!char.IsUpper(c)) allUpper = false;
             }
 
-            if (hasViChar)
+            if (hasViChar || (strictViChars > 0 && VietnameseUnaccentedWords.Contains(token)))
             {
                 viWords++;
             }
@@ -124,7 +134,7 @@ public static class LanguageDetector
 
         bool hasSubstantialEnglish =
             (englishCueCount >= 2 && nonAcronymAsciiWords >= 3) ||
-            (nonAcronymAsciiWords >= 6 && nonAcronymAsciiWords >= viWords * 0.45);
+            (englishCueCount >= 1 && nonAcronymAsciiWords >= 6 && nonAcronymAsciiWords >= viWords * 0.65);
 
         string dominant = (hasSubstantialEnglish && nonAcronymAsciiWords > viWords) ? "en" : "vi";
         return new LanguageProfile(dominant, hasSubstantialEnglish, true, hasSubstantialEnglish);
@@ -148,6 +158,39 @@ public static class LanguageDetector
             return secondaryTarget;
 
         return primaryTarget;
+    }
+
+    /// <summary>
+    /// Smartly resolves the second translation layer target language from ["ja", "en", "vi", "zh"],
+    /// avoiding collision with both the dominant source language and Layer 1 target language.
+    /// </summary>
+    public static string ResolveSecondTargetLanguage(
+        string text,
+        string layer1TargetLanguage,
+        string configuredSecondTarget = "ja")
+    {
+        string layer1 = string.IsNullOrWhiteSpace(layer1TargetLanguage)
+            ? "vi"
+            : layer1TargetLanguage.Trim().ToLowerInvariant();
+        string configured = string.IsNullOrWhiteSpace(configuredSecondTarget)
+            ? "ja"
+            : configuredSecondTarget.Trim().ToLowerInvariant();
+
+        var profile = DetectDetailed(text);
+        string dominant = profile.DominantLanguage;
+
+        var candidates = new[] { configured, "ja", "en", "vi", "zh" };
+        foreach (string lang in candidates)
+        {
+            if (string.Equals(lang, layer1, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.Equals(dominant, "auto", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(lang, dominant, StringComparison.OrdinalIgnoreCase))
+                continue;
+            return lang;
+        }
+
+        return string.Equals(layer1, "en", StringComparison.OrdinalIgnoreCase) ? "ja" : "en";
     }
 
     private static List<string> ExtractLetterTokens(string text)

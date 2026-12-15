@@ -182,6 +182,8 @@
                     <RowDefinition x:Name="SourceRow" Height="Auto" MinHeight="32"/>
                     <RowDefinition x:Name="SplitterRow" Height="Auto"/>
                     <RowDefinition x:Name="ResultRow" Height="*" MinHeight="56"/>
+                    <RowDefinition x:Name="Layer2SplitterRow" Height="Auto"/>
+                    <RowDefinition x:Name="Layer2ResultRow" Height="Auto" MinHeight="0"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -338,15 +340,65 @@
                 </GridSplitter.Template>
             </GridSplitter>
 
-            <!-- Main Translation / Rewrite Result -->
-            <Grid Grid.Row="4" Margin="10,6,10,8">
+            <!-- Main Translation / Rewrite Result (Layer 1) -->
+            <Grid x:Name="ResultPanel" Grid.Row="4" Margin="10,6,10,8">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock x:Name="TxtLoading"
+                <DockPanel x:Name="Layer1SubHeader"
                            Grid.Row="0"
+                           Margin="0,0,0,3"
+                           LastChildFill="False"
+                           Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtLayer1Prefix"
+                                   Text="Lớp 1:"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.75"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,5,0"/>
+                        <ComboBox x:Name="CmbLayer1TargetLang"
+                                  Style="{StaticResource CompactComboStyle}"
+                                  Width="54"
+                                  Height="20"
+                                  FontSize="10.5"
+                                  FontWeight="SemiBold"
+                                  Background="#F1F5F9"
+                                  BorderBrush="#CBD5E1"
+                                  Foreground="#0F172A"
+                                  SelectionChanged="CmbLayer1TargetLang_SelectionChanged">
+                            <ComboBoxItem Content="VI" Tag="vi"/>
+                            <ComboBoxItem Content="EN" Tag="en"/>
+                            <ComboBoxItem Content="JA" Tag="ja"/>
+                            <ComboBoxItem Content="ZH" Tag="zh"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnCopyLayer1"
+                                Content="⧉"
+                                Style="{StaticResource ActionBtnStyle}"
+                                Width="22"
+                                Height="20"
+                                FontSize="11"
+                                ToolTip="Sao chép Lớp 1 (Ctrl+Shift+C)"
+                                Click="BtnCopyLayer1_Click"/>
+                        <Button x:Name="BtnReplaceLayer1"
+                                Content="⇄"
+                                Style="{StaticResource ActionBtnStyle}"
+                                Width="22"
+                                Height="20"
+                                FontSize="11"
+                                ToolTip="Thay thế bằng Lớp 1 (Ctrl+Enter)"
+                                Click="BtnReplaceLayer1_Click"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock x:Name="TxtLoading"
+                           Grid.Row="1"
                            Text="Đang xử lý..."
                            FontSize="12.5"
                            FontStyle="Italic"
@@ -354,7 +406,7 @@
                            Visibility="Collapsed"/>
 
                 <TextBox x:Name="TxtResult"
-                         Grid.Row="0"
+                         Grid.Row="1"
                          IsReadOnly="True"
                          Background="Transparent"
                          BorderThickness="0"
@@ -365,7 +417,7 @@
                          VerticalScrollBarVisibility="Auto"/>
 
                 <ScrollViewer x:Name="DiffScrollViewer"
-                              Grid.Row="0"
+                              Grid.Row="1"
                               Visibility="Collapsed"
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Stretch"
@@ -378,7 +430,7 @@
                 </ScrollViewer>
 
                 <Button x:Name="BtnOpenApiSettings"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Margin="0,8,0,0"
                         Padding="10,5"
                         HorizontalAlignment="Left"
@@ -393,9 +445,137 @@
                         Click="BtnOpenApiSettings_Click"/>
             </Grid>
 
+            <!-- Draggable Layer 1 / Layer 2 Divider -->
+            <GridSplitter x:Name="Layer2Splitter"
+                          Grid.Row="5"
+                          Height="8"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Center"
+                          ResizeDirection="Rows"
+                          ResizeBehavior="PreviousAndNext"
+                          Cursor="SizeNS"
+                          ShowsPreview="False"
+                          Background="Transparent"
+                          BorderBrush="#E2E8F0"
+                          Foreground="#CBD5E1"
+                          Visibility="Collapsed"
+                          DragStarted="Layer2Splitter_DragStarted"
+                          DragCompleted="SourceResultSplitter_DragCompleted">
+                <GridSplitter.Template>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Grid Background="Transparent">
+                            <Border Height="1"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding BorderBrush}"/>
+                            <Border x:Name="GripPill"
+                                    Width="34"
+                                    Height="3"
+                                    CornerRadius="1.5"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding Foreground}"
+                                    Opacity="0.65"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GripPill" Property="Background" Value="#3B82F6"/>
+                                <Setter TargetName="GripPill" Property="Opacity" Value="1.0"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="GripPill" Property="Background" Value="#3B82F6"/>
+                                <Setter TargetName="GripPill" Property="Opacity" Value="1.0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
+
+            <!-- Second Translation Layer Result (Layer 2) -->
+            <Grid x:Name="Layer2Panel" Grid.Row="6" Margin="10,4,10,8" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel x:Name="Layer2SubHeader"
+                           Grid.Row="0"
+                           Margin="0,0,0,3"
+                           LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtLayer2Prefix"
+                                   Text="Lớp 2:"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.75"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,5,0"/>
+                        <ComboBox x:Name="CmbLayer2TargetLang"
+                                  Style="{StaticResource CompactComboStyle}"
+                                  Width="54"
+                                  Height="20"
+                                  FontSize="10.5"
+                                  FontWeight="SemiBold"
+                                  Background="#F1F5F9"
+                                  BorderBrush="#CBD5E1"
+                                  Foreground="#0F172A"
+                                  SelectionChanged="CmbLayer2TargetLang_SelectionChanged">
+                            <ComboBoxItem Content="VI" Tag="vi"/>
+                            <ComboBoxItem Content="EN" Tag="en"/>
+                            <ComboBoxItem Content="JA" Tag="ja"/>
+                            <ComboBoxItem Content="ZH" Tag="zh"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnCopyBoth"
+                                Content="⧉2"
+                                Style="{StaticResource ActionBtnStyle}"
+                                Width="26"
+                                Height="20"
+                                FontSize="10.5"
+                                ToolTip="Sao chép gộp cả 2 lớp"
+                                Click="BtnCopyBoth_Click"/>
+                        <Button x:Name="BtnCopyLayer2"
+                                Content="⧉"
+                                Style="{StaticResource ActionBtnStyle}"
+                                Width="22"
+                                Height="20"
+                                FontSize="11"
+                                ToolTip="Sao chép Lớp 2 (Ctrl+Alt+C)"
+                                Click="BtnCopyLayer2_Click"/>
+                        <Button x:Name="BtnReplaceLayer2"
+                                Content="⇄"
+                                Style="{StaticResource ActionBtnStyle}"
+                                Width="22"
+                                Height="20"
+                                FontSize="11"
+                                ToolTip="Thay thế bằng Lớp 2 (Ctrl+Alt+Enter)"
+                                Click="BtnReplaceLayer2_Click"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock x:Name="TxtLoadingLayer2"
+                           Grid.Row="1"
+                           Text="Đang dịch lớp 2..."
+                           FontSize="12.5"
+                           FontStyle="Italic"
+                           Opacity="0.65"
+                           Visibility="Collapsed"/>
+
+                <TextBox x:Name="TxtResultLayer2"
+                         Grid.Row="1"
+                         IsReadOnly="True"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         FontSize="13.5"
+                         TextWrapping="Wrap"
+                         HorizontalAlignment="Stretch"
+                         VerticalAlignment="Stretch"
+                         VerticalScrollBarVisibility="Auto"/>
+            </Grid>
+
             <!-- Glossary Strip (Only visible when matches > 0) -->
             <Border x:Name="GlossaryStripBorder"
-                    Grid.Row="5"
+                    Grid.Row="7"
                     CornerRadius="0,0,9,9"
                     Background="#F1F5F9"
                     BorderBrush="#E2E8F0"

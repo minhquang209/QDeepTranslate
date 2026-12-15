@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Cài đặt QDeepTranslate"
-        Width="580"
-        Height="535"
+        Width="650"
+        Height="625"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         Background="{DynamicResource WinBg}"
@@ -408,88 +408,139 @@
 
             <!-- Tab 4: Giao diện & Hệ thống -->
             <TabItem Header="Giao diện &amp; Hệ thống">
-                <StackPanel Margin="14">
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="190"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="32"/>
-                            <RowDefinition Height="32"/>
-                            <RowDefinition Height="32"/>
-                            <RowDefinition Height="32"/>
-                        </Grid.RowDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="14">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="32"/>
+                                <RowDefinition Height="32"/>
+                                <RowDefinition Height="32"/>
+                            </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Giao diện (Popup &amp; Cài đặt):" VerticalAlignment="Center"/>
-                        <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbTheme" Height="24" SelectionChanged="CmbTheme_SelectionChanged">
-                            <ComboBoxItem Content="Sáng (Light)" Tag="Light"/>
-                            <ComboBoxItem Content="Tối (Dark)" Tag="Dark"/>
-                        </ComboBox>
-
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Cỡ chữ kết quả dịch (11–26):" VerticalAlignment="Center"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtFontSize" Height="24" VerticalContentAlignment="Center"/>
-
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Cặp ngôn ngữ tự đảo:" VerticalAlignment="Center"/>
-                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Ngoại ngữ →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,5,0"/>
-                            <ComboBox x:Name="CmbPrimaryLang" Width="64" Height="24" Margin="0,0,10,0">
-                                <ComboBoxItem Content="VI" Tag="vi"/>
-                                <ComboBoxItem Content="EN" Tag="en"/>
-                                <ComboBoxItem Content="JA" Tag="ja"/>
-                                <ComboBoxItem Content="ZH" Tag="zh"/>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Giao diện (Popup &amp; Cài đặt):" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbTheme" Height="24" SelectionChanged="CmbTheme_SelectionChanged">
+                                <ComboBoxItem Content="Sáng (Light)" Tag="Light"/>
+                                <ComboBoxItem Content="Tối (Dark)" Tag="Dark"/>
                             </ComboBox>
-                            <TextBlock Text="Việt →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,5,0"/>
-                            <ComboBox x:Name="CmbSecondaryLang" Width="64" Height="24">
-                                <ComboBoxItem Content="EN" Tag="en"/>
-                                <ComboBoxItem Content="VI" Tag="vi"/>
-                                <ComboBoxItem Content="JA" Tag="ja"/>
-                                <ComboBoxItem Content="ZH" Tag="zh"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Cỡ chữ kết quả dịch (11–26):" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtFontSize" Height="24" VerticalContentAlignment="Center"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Khi bấm nút '×' trên Popup:" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CmbCloseAction" Height="24">
+                                <ComboBoxItem Content="Ẩn về khay hệ thống (System Tray)" Tag="HideToTray"/>
+                                <ComboBoxItem Content="Thoát hẳn ứng dụng" Tag="ExitApp"/>
                             </ComboBox>
-                        </StackPanel>
+                        </Grid>
 
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Khi bấm nút '×' trên Popup:" VerticalAlignment="Center"/>
-                        <ComboBox Grid.Row="3" Grid.Column="1" x:Name="CmbCloseAction" Height="24">
-                            <ComboBoxItem Content="Ẩn về khay hệ thống (System Tray)" Tag="HideToTray"/>
-                            <ComboBoxItem Content="Thoát hẳn ứng dụng" Tag="ExitApp"/>
-                        </ComboBox>
-                    </Grid>
+                        <GroupBox Header="Quy tắc ngôn ngữ dịch (Lớp 1 &amp; Lớp 2)" Padding="10,8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Lớp 1:" FontWeight="SemiBold" Width="52" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Mặc định →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,5,0"/>
+                                    <ComboBox x:Name="CmbPrimaryLang" Width="62" Height="24" Margin="0,0,14,0" SelectionChanged="LangRoutingControl_Changed">
+                                        <ComboBoxItem Content="VI" Tag="vi"/>
+                                        <ComboBoxItem Content="EN" Tag="en"/>
+                                        <ComboBoxItem Content="JA" Tag="ja"/>
+                                        <ComboBoxItem Content="ZH" Tag="zh"/>
+                                    </ComboBox>
+                                    <TextBlock x:Name="TxtSecondaryLangLabel" Text="Khi nguồn là VI →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,5,0"/>
+                                    <ComboBox x:Name="CmbSecondaryLang" Width="62" Height="24" SelectionChanged="LangRoutingControl_Changed">
+                                        <ComboBoxItem Content="EN" Tag="en"/>
+                                        <ComboBoxItem Content="VI" Tag="vi"/>
+                                        <ComboBoxItem Content="JA" Tag="ja"/>
+                                        <ComboBoxItem Content="ZH" Tag="zh"/>
+                                    </ComboBox>
+                                </StackPanel>
 
-                    <CheckBox x:Name="ChkShowSourcePreview" Content="Hiển thị ô văn bản nguồn ở đầu Popup" Margin="0,0,0,8"/>
-                    <CheckBox x:Name="ChkRunAtStartup" Content="Khởi động cùng Windows" Margin="0,0,0,12"/>
+                                <CheckBox x:Name="ChkEnableSecondLayer"
+                                          Content="Bật Lớp 2 (dịch song song 2 ngôn ngữ)"
+                                          FontWeight="SemiBold"
+                                          Margin="0,8,0,5"
+                                          Checked="ChkEnableSecondLayer_Changed"
+                                          Unchecked="ChkEnableSecondLayer_Changed"/>
 
-                    <TextBlock Text="Loại trừ ứng dụng không hiện icon nổi (cách nhau bởi dấu phẩy, không cần .exe):" Margin="0,0,0,4"/>
-                    <TextBox x:Name="TxtExcludedProcesses" Height="26" VerticalContentAlignment="Center"/>
-                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="22,0,0,7" VerticalAlignment="Center">
+                                    <TextBlock Text="Lớp 2 mặc định →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+                                    <ComboBox x:Name="CmbSecondLayerLang" Width="62" Height="24" Margin="0,0,8,0" SelectionChanged="LangRoutingControl_Changed">
+                                        <ComboBoxItem Content="JA" Tag="ja"/>
+                                        <ComboBoxItem Content="EN" Tag="en"/>
+                                        <ComboBoxItem Content="VI" Tag="vi"/>
+                                        <ComboBoxItem Content="ZH" Tag="zh"/>
+                                    </ComboBox>
+                                    <TextBlock Text="(tự đảo nếu trùng nguồn hoặc Lớp 1)" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+                                </StackPanel>
+
+                                <Border Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="4" Padding="8,5">
+                                    <TextBlock x:Name="TxtLangRoutingPreview" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <CheckBox x:Name="ChkShowSourcePreview" Content="Hiển thị ô văn bản nguồn ở đầu Popup" Margin="0,0,0,7"/>
+                        <CheckBox x:Name="ChkEnableWheelZoom"
+                                  Content="Tự zoom to/nhỏ bằng con lăn chuột trên tiêu đề hoặc vùng dịch (không cần Ctrl)"
+                                  Margin="0,0,0,7"
+                                  ToolTip="Zoom tạm thời cho lần xem hiện tại; khi văn bản dài có thanh cuộn sẽ tự nhường con lăn cho cuộn đọc"/>
+                        <CheckBox x:Name="ChkRunAtStartup" Content="Khởi động cùng Windows" Margin="0,0,0,10"/>
+
+                        <TextBlock Text="Loại trừ ứng dụng không hiện icon nổi (cách nhau bởi dấu phẩy, không cần .exe):" Margin="0,0,0,4"/>
+                        <TextBox x:Name="TxtExcludedProcesses" Height="26" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- Tab 5: Thông tin & Cập nhật -->
             <TabItem Header="Thông tin">
-                <StackPanel Margin="14">
-                    <Border Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
                         <DockPanel LastChildFill="True">
                             <Border Background="#2563EB" CornerRadius="5" Padding="8,3" DockPanel.Dock="Right" VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtAboutVersion" Text="v1.0.1" Foreground="White" FontWeight="Bold" FontSize="11.5"/>
+                                <TextBlock x:Name="TxtAboutVersion" Text="v1.0.3" Foreground="White" FontWeight="Bold" FontSize="11.5"/>
                             </Border>
                             <StackPanel>
                                 <TextBlock x:Name="TxtAboutTitle" Text="QDeepTranslate" FontSize="15" FontWeight="Bold"/>
-                                <TextBlock x:Name="TxtAboutAuthor" Text="Tác giả: MEP Engineering Tools" FontSize="11.5" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="TxtAboutAuthor" Text="Tác giả: Nguyễn Đình Nam · 0349667693 · MEP Engineer" FontSize="11.5" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="TxtAboutOrigin" Text="Phát triển dựa trên nền tảng bản QTranslate đã hết hạn / ngừng phát triển." FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <Border Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,10">
-                        <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" LineHeight="17">
+                    <Border Grid.Row="1" Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+                        <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" LineHeight="16">
                             <Run Text="Phím tắt nhanh: " FontWeight="SemiBold"/>
-                            <Run Text="Ctrl+C+C (Dịch nhanh) · Alt+W (Viết lại) · Alt+Q (Chụp OCR) · Ctrl+Shift+Q (Thay thế tại chỗ) · Ctrl+1..4 (Đổi nguồn) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
+                            <Run Text="Ctrl+C+C (Dịch nhanh) · Alt+W (Viết lại) · Alt+Q (Chụp OCR) · Ctrl+Shift+Q (Thay thế tại chỗ) · Ctrl+1..4 (Đổi nguồn) · Ctrl+Alt+C/Enter (Lớp 2) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
                         </TextBlock>
                     </Border>
 
-                    <GroupBox Header="Kiểm tra cập nhật (GitHub Releases)" Padding="10">
+                    <GroupBox Grid.Row="2" Header="Lịch sử phiên bản (Changelog)" Padding="8" Margin="0,0,0,8">
+                        <TextBox x:Name="TxtFullChangelog"
+                                 IsReadOnly="True"
+                                 VerticalAlignment="Stretch"
+                                 Background="{DynamicResource SubCardBg}"
+                                 BorderBrush="{DynamicResource SubBorderClr}"
+                                 FontSize="11"
+                                 Padding="7,5"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"/>
+                    </GroupBox>
+
+                    <GroupBox Grid.Row="3" Header="Kiểm tra cập nhật (GitHub Releases)" Padding="8">
                         <StackPanel>
                             <CheckBox x:Name="ChkAutoCheckUpdates"
                                       Content="Tự động kiểm tra bản mới ngầm khi khởi động"
-                                      Margin="0,0,0,8"/>
+                                      Margin="0,0,0,6"/>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <Button x:Name="BtnCheckUpdate" Content="Kiểm tra cập nhật" Padding="10,4" Margin="0,0,6,0" FontSize="11.5" Click="BtnCheckUpdate_Click"/>
@@ -498,10 +549,10 @@
                             </StackPanel>
 
                             <ProgressBar x:Name="PbUpdateProgress" Height="6" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,5"/>
-                            <TextBlock x:Name="TxtUpdateStatus" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="TxtUpdateStatus" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,5"/>
 
                             <TextBox x:Name="TxtReleaseNotes"
-                                     Height="68"
+                                     Height="48"
                                      IsReadOnly="True"
                                      Background="{DynamicResource SubCardBg}"
                                      BorderBrush="{DynamicResource SubBorderClr}"
@@ -511,7 +562,7 @@
                                      VerticalScrollBarVisibility="Auto"/>
                         </StackPanel>
                     </GroupBox>
-                </StackPanel>
+                </Grid>
             </TabItem>
         </TabControl>
 

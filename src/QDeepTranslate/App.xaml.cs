@@ -30,10 +30,12 @@ public partial class App : Wpf.Application
     private TranslationPopupWindow? _popup;
     private SettingsWindow? _settingsWindow;
     private Forms.ToolStripMenuItem? _mouseIconToggleItem;
+    private Forms.ToolStripMenuItem? _secondLayerToggleItem;
     private Forms.ToolStripMenuItem? _ocrMenuItem;
     private Forms.ToolStripMenuItem? _writeMenuItem;
     private CancellationTokenSource? _visionOcrCts;
     private bool _ocrActive;
+    private bool _suppressTrayToggleEvent;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -101,8 +103,15 @@ public partial class App : Wpf.Application
         _settings.SettingsChanged += (_, updated) =>
         {
             _hooks?.UpdateSettings(updated);
+            _suppressTrayToggleEvent = true;
             if (_mouseIconToggleItem != null)
                 _mouseIconToggleItem.Checked = updated.EnableMouseSelectionIcon;
+            if (_secondLayerToggleItem != null)
+            {
+                _secondLayerToggleItem.Checked = updated.EnableSecondTranslationLayer;
+                _secondLayerToggleItem.Text = $"Bật lớp dịch thứ 2 ({updated.SecondLayerTargetLanguage.ToUpperInvariant()})";
+            }
+            _suppressTrayToggleEvent = false;
             if (_ocrMenuItem != null)
                 _ocrMenuItem.Text = $"Chụp màn hình OCR ({updated.OcrHotkey})";
             if (_writeMenuItem != null)
@@ -167,8 +176,21 @@ public partial class App : Wpf.Application
         };
         _mouseIconToggleItem.CheckedChanged += (_, _) =>
         {
-            if (_settings == null) return;
+            if (_settings == null || _suppressTrayToggleEvent) return;
             _settings.Current.EnableMouseSelectionIcon = _mouseIconToggleItem.Checked;
+            _settings.Save(_settings.Current);
+        };
+
+        _secondLayerToggleItem = new Forms.ToolStripMenuItem(
+            $"Bật lớp dịch thứ 2 ({_settings.Current.SecondLayerTargetLanguage.ToUpperInvariant()})")
+        {
+            Checked = _settings.Current.EnableSecondTranslationLayer,
+            CheckOnClick = true
+        };
+        _secondLayerToggleItem.CheckedChanged += (_, _) =>
+        {
+            if (_settings == null || _suppressTrayToggleEvent) return;
+            _settings.Current.EnableSecondTranslationLayer = _secondLayerToggleItem.Checked;
             _settings.Save(_settings.Current);
         };
 
@@ -186,6 +208,7 @@ public partial class App : Wpf.Application
         menu.Items.Add(_writeMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_mouseIconToggleItem);
+        menu.Items.Add(_secondLayerToggleItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(settingsItem);
         menu.Items.Add(aboutItem);

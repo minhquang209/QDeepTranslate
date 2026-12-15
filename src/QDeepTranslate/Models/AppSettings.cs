@@ -25,6 +25,8 @@ public sealed class AppSettings
     // Language routing (auto-flip: non-VI -> VI, VI -> EN)
     public string PrimaryTargetLanguage { get; set; } = "vi";
     public string SecondaryTargetLanguage { get; set; } = "en";
+    public bool EnableSecondTranslationLayer { get; set; } = false;
+    public string SecondLayerTargetLanguage { get; set; } = "ja";
 
     // Translation engines
     public string ActiveEngine { get; set; } = "Google"; // Google, Bing, DeepL, Gemini, OpenAI
@@ -43,6 +45,7 @@ public sealed class AppSettings
     // UI & Glossary
     public string Theme { get; set; } = "Light"; // Light | Dark
     public bool ShowSourcePreview { get; set; } = true;
+    public bool EnableWheelZoomOnPopup { get; set; } = false;
     public double PopupFontSize { get; set; } = 13.5;
     public double PopupWidth { get; set; } = 460;
     public string CloseButtonAction { get; set; } = "HideToTray"; // HideToTray | ExitApp

@@ -9,6 +9,30 @@ public static class ResponsiveTypography
 {
     public const double DefaultBaseFontSize = 13.5;
     public const double DefaultPopupWidth = 460.0;
+    public const double WheelZoomWidthStepDip = 28.0;
+
+    public static (double FontSize, double PopupWidth) ComputeWheelZoomStep(
+        double currentFontSize,
+        double currentWidthDip,
+        int notchDelta,
+        double minWidthDip,
+        double maxWidthDip)
+    {
+        int dir = Math.Sign(notchDelta);
+        double clampedCurFont = Math.Clamp(currentFontSize, 11.0, 26.0);
+        double safeMaxW = Math.Max(minWidthDip, maxWidthDip);
+        if (dir == 0)
+            return (clampedCurFont, Math.Clamp(currentWidthDip, minWidthDip, safeMaxW));
+
+        double nextFont = Math.Clamp(Math.Round(clampedCurFont + dir * 1.0, 1), 11.0, 26.0);
+        double actualDelta = nextFont - clampedCurFont;
+        double nextWidth = Math.Clamp(
+            Math.Round(currentWidthDip + actualDelta * WheelZoomWidthStepDip),
+            minWidthDip,
+            safeMaxW);
+
+        return (nextFont, nextWidth);
+    }
 
     public static TypographyMetrics Compute(double baseFontSize, double popupWidthDip, bool scaleWithWidth = true)
     {

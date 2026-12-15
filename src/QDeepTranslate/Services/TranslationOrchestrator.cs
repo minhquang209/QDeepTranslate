@@ -46,7 +46,8 @@ public sealed class TranslationOrchestrator
         string? explicitEngine = null,
         string? explicitTargetLang = null,
         string sourceLang = "auto",
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onStatus = null)
     {
         if (string.IsNullOrWhiteSpace(sourceText))
         {
@@ -85,7 +86,9 @@ public sealed class TranslationOrchestrator
         };
 
         var engine = GetEngine(engineName);
-        var result = await engine.TranslateAsync(request, ct);
+        var result = engine is AiLlmEngine ai
+            ? await ai.TranslateAsync(request, onStatus, ct)
+            : await engine.TranslateAsync(request, ct);
 
         // Automatic fallback from Google -> Bing if Google fails (e.g. temporary rate limit)
         if (!result.Success && string.Equals(engineName, "Google", StringComparison.OrdinalIgnoreCase))
@@ -118,7 +121,8 @@ public sealed class TranslationOrchestrator
         string sourceText,
         string? styleKey = null,
         string? targetLangOverride = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onStatus = null)
     {
         if (string.IsNullOrWhiteSpace(sourceText))
             return new TranslationResult { Success = true, EngineUsed = "Write" };
@@ -134,7 +138,7 @@ public sealed class TranslationOrchestrator
         if (TryGetCached(cacheKey, out var cached))
             return cached;
 
-        var result = await _aiEngine.RewriteAsync(sourceText, style, glossaryMatches, targetLangOverride, ct);
+        var result = await _aiEngine.RewriteAsync(sourceText, style, glossaryMatches, targetLangOverride, ct, onStatus);
         if (result.Success)
             AddToCache(cacheKey, result);
 

@@ -56,6 +56,43 @@ public sealed class SettingsServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public void DefaultsNewOptionalFeaturesToOff_AndPreservesLegacyJsonCompatibility()
+    {
+        var defaults = new AppSettings();
+        Assert.False(defaults.EnableSecondTranslationLayer);
+        Assert.Equal("ja", defaults.SecondLayerTargetLanguage);
+        Assert.False(defaults.EnableWheelZoomOnPopup);
+
+        // Simulate legacy v1.0.2 settings.json without the new properties
+        var svc = new SettingsService(_tempDir);
+        File.WriteAllText(svc.SettingsPath, """
+        {
+          "ActiveEngine": "Google",
+          "PrimaryTargetLanguage": "vi",
+          "SecondaryTargetLanguage": "en",
+          "Theme": "Dark"
+        }
+        """);
+
+        var legacyLoaded = new SettingsService(_tempDir);
+        Assert.Equal("Dark", legacyLoaded.Current.Theme);
+        Assert.False(legacyLoaded.Current.EnableSecondTranslationLayer);
+        Assert.Equal("ja", legacyLoaded.Current.SecondLayerTargetLanguage);
+        Assert.False(legacyLoaded.Current.EnableWheelZoomOnPopup);
+
+        // Save and reload enabled values
+        legacyLoaded.Current.EnableSecondTranslationLayer = true;
+        legacyLoaded.Current.SecondLayerTargetLanguage = "en";
+        legacyLoaded.Current.EnableWheelZoomOnPopup = true;
+        legacyLoaded.Save(legacyLoaded.Current);
+
+        var reloaded = new SettingsService(_tempDir);
+        Assert.True(reloaded.Current.EnableSecondTranslationLayer);
+        Assert.Equal("en", reloaded.Current.SecondLayerTargetLanguage);
+        Assert.True(reloaded.Current.EnableWheelZoomOnPopup);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_tempDir, recursive: true); } catch { }

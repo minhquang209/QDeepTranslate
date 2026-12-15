@@ -1,3 +1,4 @@
+using QDeepTranslate.Models;
 using QDeepTranslate.Services;
 using QDeepTranslate.Services.Engines;
 using QDeepTranslate.Services.Ocr;
@@ -53,5 +54,52 @@ public sealed class LanguageDetectorTests
         var (ocr, trans) = AiLlmEngine.ParseVisionResponse(raw);
         Assert.Equal("Bước tiếp theo: Open Popup", ocr);
         Assert.Equal("Bước tiếp theo: Mở Popup", trans);
+    }
+
+    [Theory]
+    [InlineData("Verify Chiller supply temperature 7°C", "vi", "ja", "ja")]
+    [InlineData("Kiểm tra áp suất phòng sạch AHU tầng 2", "en", "ja", "ja")]
+    [InlineData("空調機の給気風量を確認してください", "vi", "ja", "en")]
+    [InlineData("中央空调系统风量平衡", "vi", "ja", "ja")]
+    [InlineData("Bước tiếp theo: Bạn mở Popup. 300 DPI Visual UX QC Gallery with self-audit fixes applied.", "vi", "ja", "ja")]
+    [InlineData("I'd like to send you gửi bạn báo cáo và chi tiết lịch họp", "vi", "ja", "ja")]
+    [InlineData("Chiller 7°C 空調機の給気風量を確認してください", "vi", "ja", "en")]
+    [InlineData("Kiểm tra AHU 空調機の給気風量を確認してください", "vi", "ja", "en")]
+    [InlineData("Verify Chiller capacity", "vi", "zh", "zh")]
+    [InlineData("中央空调系统风量平衡", "vi", "zh", "ja")]
+    [InlineData("12345 - 67890", "vi", "ja", "ja")]
+    public void ResolvesSecondTargetLanguageSmartlyWithoutCollision(
+        string input,
+        string layer1Target,
+        string configuredSecond,
+        string expectedSecondTarget)
+    {
+        var resolved = LanguageDetector.ResolveSecondTargetLanguage(input, layer1Target, configuredSecond);
+        Assert.Equal(expectedSecondTarget, resolved);
+    }
+
+    [Theory]
+    [InlineData("Test hồi quy tự động: Chưa có unit test khóa trần timeout & fallback HTTP 503.")]
+    [InlineData("Check bản vẽ AHU và Chiller tầng 2 giúp mình nhé.")]
+    public void TreatsVietnameseWithEnglishTechnicalLoanwordsAsVietnameseNotMixed(string input)
+    {
+        var profile = LanguageDetector.DetectDetailed(input);
+        Assert.Equal("vi", profile.DominantLanguage);
+        Assert.False(profile.IsMixed);
+    }
+
+    [Fact]
+    public void ExposesAuthorDetailsOriginCreditAndFullChangelog()
+    {
+        Assert.Contains("Nguyễn Đình Nam", AppInfo.Author);
+        Assert.Contains("0349667693", AppInfo.Author);
+        Assert.Contains("MEP Engineer", AppInfo.Author);
+        Assert.Contains("QTranslate", AppInfo.OriginNote);
+
+        string changelog = AppInfo.FormatFullChangelog();
+        Assert.Contains("v1.0.3", changelog);
+        Assert.Contains("v1.0.2", changelog);
+        Assert.Contains("v1.0.1", changelog);
+        Assert.Contains("v1.0.0", changelog);
     }
 }

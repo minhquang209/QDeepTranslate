@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
     private readonly WindowsOcrService _ocrService;
     private UpdateCheckResult? _lastUpdateResult;
     private bool _suppressThemePreview;
+    private bool _suppressLangRoutingPreview;
 
     public event EventHandler? ExitForUpdateRequested;
 
@@ -103,17 +104,26 @@ public partial class SettingsWindow : Window
         _suppressThemePreview = false;
         ApplyTheme(s.Theme);
 
+        _suppressLangRoutingPreview = true;
         SelectComboByTag(CmbPrimaryLang, s.PrimaryTargetLanguage);
         SelectComboByTag(CmbSecondaryLang, s.SecondaryTargetLanguage);
         SelectComboByTag(CmbCloseAction, s.CloseButtonAction);
+        ChkEnableSecondLayer.IsChecked = s.EnableSecondTranslationLayer;
+        SelectComboByTag(CmbSecondLayerLang, s.SecondLayerTargetLanguage);
+        CmbSecondLayerLang.IsEnabled = s.EnableSecondTranslationLayer;
+        _suppressLangRoutingPreview = false;
+        UpdateLangRoutingPreview();
         TxtFontSize.Text = s.PopupFontSize.ToString("0.#");
         ChkShowSourcePreview.IsChecked = s.ShowSourcePreview;
+        ChkEnableWheelZoom.IsChecked = s.EnableWheelZoomOnPopup;
         ChkRunAtStartup.IsChecked = IsStartupEnabled();
         TxtExcludedProcesses.Text = string.Join(", ", s.ExcludedProcesses);
 
         TxtAboutTitle.Text = AppInfo.AppName;
         TxtAboutVersion.Text = $"v{AppInfo.CurrentVersion}";
         TxtAboutAuthor.Text = $"Tác giả: {AppInfo.Author}";
+        TxtAboutOrigin.Text = AppInfo.OriginNote;
+        TxtFullChangelog.Text = AppInfo.FormatFullChangelog();
         ChkAutoCheckUpdates.IsChecked = s.AutoCheckUpdates;
         TxtUpdateStatus.Text = "Nhấn 'Kiểm tra cập nhật' để kiểm tra bản mới nhất từ GitHub Releases.";
         TxtReleaseNotes.Text = "Cập nhật tự động giữ nguyên API Key (settings.json) và từ điển thuật ngữ (glossary.xlsx).";
@@ -181,6 +191,52 @@ public partial class SettingsWindow : Window
         {
             System.Windows.MessageBox.Show($"Không mở được file Glossary: {ex.Message}", "QDeepTranslate");
         }
+    }
+
+    private void ChkEnableSecondLayer_Changed(object sender, RoutedEventArgs e)
+    {
+        if (CmbSecondLayerLang != null)
+            CmbSecondLayerLang.IsEnabled = ChkEnableSecondLayer.IsChecked == true;
+        UpdateLangRoutingPreview();
+    }
+
+    private void LangRoutingControl_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_suppressLangRoutingPreview)
+            UpdateLangRoutingPreview();
+    }
+
+    private void UpdateLangRoutingPreview()
+    {
+        if (TxtSecondaryLangLabel == null || TxtLangRoutingPreview == null)
+            return;
+
+        string p = (CmbPrimaryLang.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "vi";
+        string s = (CmbSecondaryLang.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
+        string l2 = (CmbSecondLayerLang.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ja";
+        bool l2On = ChkEnableSecondLayer.IsChecked == true;
+
+        string pUp = p.ToUpperInvariant();
+        string sUp = s.ToUpperInvariant();
+        TxtSecondaryLangLabel.Text = $"Khi nguồn là {pUp} →";
+
+        if (!l2On)
+        {
+            TxtLangRoutingPreview.Text = $"Ví dụ Lớp 1: Ngoại ngữ → {pUp}   |   Nguồn {pUp} → {sUp}";
+            return;
+        }
+
+        string enL1 = LanguageDetector.ResolveTargetLanguage("Hello", p, s);
+        string enL2 = LanguageDetector.ResolveSecondTargetLanguage("Hello", enL1, l2);
+        string viL1 = LanguageDetector.ResolveTargetLanguage("Tiếng Việt", p, s);
+        string viL2 = LanguageDetector.ResolveSecondTargetLanguage("Tiếng Việt", viL1, l2);
+        string jaL1 = LanguageDetector.ResolveTargetLanguage("こんにちは", p, s);
+        string jaL2 = LanguageDetector.ResolveSecondTargetLanguage("こんにちは", jaL1, l2);
+
+        TxtLangRoutingPreview.Text =
+            $"Ví dụ: EN → (1) {enL1.ToUpperInvariant()} · (2) {enL2.ToUpperInvariant()}   |   " +
+            $"VI → (1) {viL1.ToUpperInvariant()} · (2) {viL2.ToUpperInvariant()}   |   " +
+            $"JA → (1) {jaL1.ToUpperInvariant()} · (2) {jaL2.ToUpperInvariant()}";
     }
 
     private void CmbTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -395,8 +451,12 @@ public partial class SettingsWindow : Window
             s.SecondaryTargetLanguage = secItem.Tag?.ToString() ?? "en";
         if (CmbCloseAction.SelectedItem is ComboBoxItem closeItem)
             s.CloseButtonAction = closeItem.Tag?.ToString() ?? "HideToTray";
+        s.EnableSecondTranslationLayer = ChkEnableSecondLayer.IsChecked == true;
+        if (CmbSecondLayerLang.SelectedItem is ComboBoxItem layer2Item)
+            s.SecondLayerTargetLanguage = layer2Item.Tag?.ToString() ?? "ja";
         s.PopupFontSize = Math.Round(fs, 1);
         s.ShowSourcePreview = ChkShowSourcePreview.IsChecked == true;
+        s.EnableWheelZoomOnPopup = ChkEnableWheelZoom.IsChecked == true;
         s.AutoCheckUpdates = ChkAutoCheckUpdates.IsChecked == true;
 
         s.ExcludedProcesses = TxtExcludedProcesses.Text

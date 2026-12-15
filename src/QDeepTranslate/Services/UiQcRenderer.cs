@@ -184,6 +184,68 @@ public static class UiQcRenderer
                 RenderAndRecord(darkSettings, Path.Combine(outputDirectory, "12_Settings_Tab4_Dark.png"), dpi, "#0F172A", manifestLines);
             }
 
+            // 13. Dual-Layer Popup Light (EN -> (1) VI + (2) JA + Glossary)
+            {
+                settings.Current.Theme = "Light";
+                var dualLight = new TranslationPopupWindow(orchestrator, settings, clipboard);
+                var src = "Verify Air Handling Unit (AHU) capacity, Chiller supply temperature 7°C, and cleanroom Pressure Differential 15 Pa.";
+                var matched = glossary.FindMatches(src);
+                dualLight.LoadQcDemoState(
+                    isWriteMode: false,
+                    showDiff: false,
+                    sourceText: src,
+                    result: new TranslationResult
+                    {
+                        Success = true,
+                        EngineUsed = "Google",
+                        DetectedSourceLanguage = "en",
+                        TargetLanguage = "vi",
+                        TranslatedText = "Kiểm tra công suất Bộ xử lý không khí (AHU), nhiệt độ nước cấp Chiller 7°C và Chênh lệch áp suất phòng sạch 15 Pa.",
+                        MatchedGlossary = matched
+                    },
+                    secondLayerResult: new TranslationResult
+                    {
+                        Success = true,
+                        EngineUsed = "Google",
+                        DetectedSourceLanguage = "en",
+                        TargetLanguage = "ja",
+                        TranslatedText = "エアハンドリングユニット（AHU）の能力、チラーの往水温度7°C、およびクリーンルームの差圧15 Paを確認してください。"
+                    },
+                    forceSecondLayerVisible: true);
+                RenderAndRecord(dualLight, Path.Combine(outputDirectory, "13_Popup_DualLayer_Light.png"), dpi, "#E2E8F0", manifestLines);
+            }
+
+            // 14. Dual-Layer Popup Dark (EN -> (1) VI + (2) JA)
+            {
+                settings.Current.Theme = "Dark";
+                var dualDark = new TranslationPopupWindow(orchestrator, settings, clipboard);
+                var src = "Inspect Smoke Exhaust damper interlock before commissioning.";
+                var matched = glossary.FindMatches(src);
+                dualDark.LoadQcDemoState(
+                    isWriteMode: false,
+                    showDiff: false,
+                    sourceText: src,
+                    result: new TranslationResult
+                    {
+                        Success = true,
+                        EngineUsed = "AI",
+                        DetectedSourceLanguage = "en",
+                        TargetLanguage = "vi",
+                        TranslatedText = "Kiểm tra liên động van chặn khói hệ thống Hút khói trước khi chạy thử nghiệm thu.",
+                        MatchedGlossary = matched
+                    },
+                    secondLayerResult: new TranslationResult
+                    {
+                        Success = true,
+                        EngineUsed = "AI",
+                        DetectedSourceLanguage = "en",
+                        TargetLanguage = "ja",
+                        TranslatedText = "試運転の前に排煙ダンパーのインターロックを確認してください。"
+                    },
+                    forceSecondLayerVisible: true);
+                RenderAndRecord(dualDark, Path.Combine(outputDirectory, "14_Popup_DualLayer_Dark.png"), dpi, "#020617", manifestLines);
+            }
+
             File.WriteAllLines(Path.Combine(outputDirectory, "qc_manifest.txt"), manifestLines);
             Console.WriteLine(string.Join(Environment.NewLine, manifestLines));
             return 0;

@@ -63,4 +63,31 @@ public sealed class ResponsiveTypographyTests
         double narrowMonitorW = ResponsiveTypography.ComputeAutoPopupWidth(460, 600, 650, 900);
         Assert.Equal(648, narrowMonitorW); // 900 * 0.72
     }
+
+    [Fact]
+    public void ComputesWheelZoomStepProportionallyAndClampsBounds()
+    {
+        var (fUp, wUp) = ResponsiveTypography.ComputeWheelZoomStep(13.5, 460, 120, 350, 900);
+        Assert.Equal(14.5, fUp);
+        Assert.Equal(488, wUp);
+
+        var (fDown, wDown) = ResponsiveTypography.ComputeWheelZoomStep(14.5, 488, -120, 350, 900);
+        Assert.Equal(13.5, fDown);
+        Assert.Equal(460, wDown);
+
+        // At max font (26pt), zooming up further must not widen popup
+        var (fMax, wMax) = ResponsiveTypography.ComputeWheelZoomStep(26.0, 720, 120, 350, 900);
+        Assert.Equal(26.0, fMax);
+        Assert.Equal(720, wMax);
+
+        // At min font (11pt), zooming down further must not shrink popup
+        var (fMin, wMin) = ResponsiveTypography.ComputeWheelZoomStep(11.0, 390, -120, 350, 900);
+        Assert.Equal(11.0, fMin);
+        Assert.Equal(390, wMin);
+
+        // Width stays clamped within [minWidth, maxWidth]
+        var (fClamp, wClamp) = ResponsiveTypography.ComputeWheelZoomStep(13.5, 360, -120, 350, 900);
+        Assert.Equal(12.5, fClamp);
+        Assert.Equal(350, wClamp);
+    }
 }
