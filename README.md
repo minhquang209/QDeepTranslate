@@ -17,7 +17,7 @@
   - Cắm thêm **Gemini API Key** (miễn phí từ Google AI Studio) hoặc OpenAI Key trong **Cài đặt → Nguồn dịch & API** (lưu mã hóa Windows DPAPI cục bộ).
   - **Claude (Anthropic):** tạo key tại console.anthropic.com → dán vào ô **Claude API Key**, chọn **AI Provider = Anthropic Claude**, bấm **Kiểm tra kết nối**. Model gợi ý: `claude-haiku-5-5` (nhanh, rẻ) hoặc `claude-sonnet-5-5` (chất lượng cao). Có thể đặt biến môi trường `ANTHROPIC_API_KEY` thay cho việc nhập key.
   - **Thứ tự ưu tiên:** Cài đặt → Nguồn dịch & API → Nguồn dịch mặc định = *Theo thứ tự ưu tiên*, rồi chọn Ưu tiên 1–5 (ví dụ Claude → Gemini → OpenAI → Google → Bing). Nguồn lỗi/chưa có key sẽ tự bỏ qua; Google luôn là dự phòng cuối. Viết lại câu và AI Vision OCR cũng theo thứ tự các AI trong danh sách.
-  - **Song ngữ:** chọn riêng cho Lớp 1 và Lớp 2 (Tắt / EN/VI / VI/EN / Gốc trên–Dịch dưới / Dịch trên–Gốc dưới) trong Cài đặt hoặc ngay trên cửa sổ dịch; nút Sao chép/Thay thế lấy cả bản song ngữ.
+  - **Song ngữ:** chọn riêng cho Lớp 1 và Lớp 2 (Tắt / EN/VI / VI/EN / Gốc trên–Dịch dưới / Dịch trên–Gốc dưới / Dịch/EN / Dịch/VN) trong Cài đặt hoặc ngay trên cửa sổ dịch; nút Sao chép/Thay thế lấy cả bản song ngữ.
   - **Lớp 2:** luôn dịch sang đúng ngôn ngữ đã chọn; muốn tự đảo khi trùng ngôn ngữ thì tick ô *Tự đảo nếu trùng nguồn hoặc Lớp 1* trong Cài đặt.
 - **Từ điển thuật ngữ (`glossary.xlsx` / `.csv`):** Đặt cạnh file `.exe` với 3 cột `Source | Target | Note`; hỗ trợ vừa mở sửa bằng Excel vừa bấm `Ctrl+S` là app tự nạp lại tức thì.
 - **Tự động cập nhật 1-click:** Chuột phải icon khay hệ thống → **Thông tin & Cập nhật...** (giữ nguyên `settings.json` và `glossary.xlsx`).

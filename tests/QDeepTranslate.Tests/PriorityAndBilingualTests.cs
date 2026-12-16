@@ -44,6 +44,26 @@ public sealed class PriorityAndBilingualTests
         Assert.Null(BilingualFormatter.ResolveTarget(mode, "en"));
     }
 
+    [Theory]
+    [InlineData("TGT/EN", "vi", "ja", true)]   // Vietnamese → Japanese: needs an English line
+    [InlineData("TGT/EN", "en", "ja", false)]  // source already English → shown underneath
+    [InlineData("TGT/VI", "vi", "en", false)]  // source already Vietnamese
+    [InlineData("TGT/VI", "en", "ja", true)]
+    [InlineData("EN/VI", "vi", "ja", false)]
+    public void CompanionModes_KnowWhenAnExtraTranslationIsNeeded(string mode, string src, string tgt, bool expected)
+    {
+        Assert.Equal(expected, BilingualFormatter.NeedsCompanionTranslation(mode, src, tgt));
+    }
+
+    [Fact]
+    public void CompanionModes_PutTranslationOnTop()
+    {
+        Assert.Equal("ファン\r\nFan", BilingualFormatter.Format("Fan", "ファン", "en", "ja", "TGT/EN"));
+        Assert.Equal("en", BilingualFormatter.CompanionLanguage("TGT/EN"));
+        Assert.Equal("vi", BilingualFormatter.CompanionLanguage("TGT/VI"));
+        Assert.Null(BilingualFormatter.ResolveTarget("TGT/EN", "en"));
+    }
+
     [Fact]
     public void Bilingual_FallsBackToBlocks_WhenParagraphCountsDiffer()
     {

@@ -23,6 +23,14 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.1.1",
+            "2026-12-16",
+            "Song ngữ thêm Dịch/EN và Dịch/VN",
+            new[]
+            {
+                "Thêm 2 kiểu song ngữ cho cả Lớp 1 và Lớp 2: Dịch/EN (bản dịch trên, tiếng Anh dưới) và Dịch/VN (bản dịch trên, tiếng Việt dưới). Nếu văn bản gốc đã là tiếng Anh / tiếng Việt thì dùng luôn bản gốc; nếu không, app tự dịch thêm 1 lần sang ngôn ngữ đó. Áp dụng cả cho Sao chép, Thay thế, ô Excel và bảng tính web."
+            }),
+        new ChangelogEntry(
             "v1.1.0",
             "2026-12-16",
             "Thêm tiếng Hà Lan & tiếng Khmer; lăn chuột khi ghim chỉ để cuộn",

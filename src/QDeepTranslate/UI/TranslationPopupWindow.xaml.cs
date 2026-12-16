@@ -38,6 +38,10 @@ public partial class TranslationPopupWindow : Window
     private bool _showCleanWriteText;
     private TranslationResult? _lastLayer1Result;
     private TranslationResult? _lastLayer2Result;
+    // "Dịch/EN" / "Dịch/VN": the English / Vietnamese version shown under each layer's translation
+    private TranslationResult? _layer1Companion;
+    private TranslationResult? _layer2Companion;
+    private readonly int[] _companionVersion = new int[3]; // per layer (index 1, 2)
     private bool _isSpreadsheetSource; // source copied from Excel cells → translate & paste back cell by cell
     private ExcelSelectionRef? _excelSelection; // the Excel cells it came from (used when they include merged cells)
     private string? _sourceSheetHtml;           // HTML copied from a web spreadsheet (merged-cell layout)
@@ -486,6 +490,7 @@ public partial class TranslationPopupWindow : Window
         _activeCts = cts;
         var ct = cts.Token;
 
+        _layer1Companion = null;
         TxtLoading.Text = "Đang dịch...";
         TxtLoading.Visibility = Visibility.Visible;
         TxtResult.Visibility = Visibility.Collapsed;
@@ -508,6 +513,7 @@ public partial class TranslationPopupWindow : Window
             {
                 ApplyResult(res);
                 RepositionAfterContentUpdate();
+                _ = FetchCompanionAsync(1);
             }
         }
         catch (OperationCanceledException)
@@ -546,6 +552,7 @@ public partial class TranslationPopupWindow : Window
         _activeLayer2Cts = cts;
         var ct = cts.Token;
 
+        _layer2Companion = null;
         TxtLoadingLayer2.Text = "Đang dịch lớp 2...";
         TxtLoadingLayer2.Visibility = Visibility.Visible;
         TxtResultLayer2.Visibility = Visibility.Collapsed;
@@ -565,6 +572,7 @@ public partial class TranslationPopupWindow : Window
             {
                 ApplyLayer2Result(res);
                 RepositionAfterContentUpdate();
+                _ = FetchCompanionAsync(2);
             }
         }
         catch (OperationCanceledException)
@@ -627,6 +635,7 @@ public partial class TranslationPopupWindow : Window
             {
                 ApplyResult(res);
                 RepositionAfterContentUpdate();
+                _ = FetchCompanionAsync(1);
             }
         }
         catch (OperationCanceledException)
@@ -684,7 +693,7 @@ public partial class TranslationPopupWindow : Window
 
         if (res.Success)
         {
-            string display = FormatBilingualIfEnabled(res);
+            string display = FormatBilingualIfEnabled(OutputResult(res, _layer1Companion, _settings.Current.BilingualMode));
             _lastCleanResultText = display;
             TxtResult.Text = display;
             TxtSourceLangBadge.Text = string.IsNullOrWhiteSpace(res.DetectedSourceLanguage)
@@ -729,7 +738,7 @@ public partial class TranslationPopupWindow : Window
 
         if (res.Success)
         {
-            string display = FormatBilingual(res, _settings.Current.BilingualModeLayer2);
+            string display = FormatBilingual(OutputResult(res, _layer2Companion, _settings.Current.BilingualModeLayer2), _settings.Current.BilingualModeLayer2);
             _lastCleanLayer2Text = display;
             TxtResultLayer2.Text = display;
         }
@@ -1080,8 +1089,8 @@ public partial class TranslationPopupWindow : Window
         {
             ApplyLayer2Result(_lastLayer2Result);
             RepositionAfterContentUpdate();
+            await FetchCompanionAsync(2);
         }
-        await Task.CompletedTask;
     }
 
     /// <summary>Translates the current source: cell by cell when it came from Excel, otherwise as one text.</summary>
@@ -1165,6 +1174,7 @@ public partial class TranslationPopupWindow : Window
         {
             ApplyResult(_lastLayer1Result);
             RepositionAfterContentUpdate();
+            await FetchCompanionAsync(1);
         }
     }
 
@@ -1345,15 +1355,15 @@ public partial class TranslationPopupWindow : Window
     private string GetLayer1CopyableText(string? layout = null) =>
         Layer1HasCells
             ? WithHtmlTwin(
-                SpreadsheetOutput.BuildClipboard(_lastLayer1Result!, _settings.Current.BilingualMode),
-                SpreadsheetOutput.BuildClipboardHtml(_lastLayer1Result!, _settings.Current.BilingualMode, _sourceSheetHtml))
+                SpreadsheetOutput.BuildClipboard(Layer1Out, _settings.Current.BilingualMode),
+                SpreadsheetOutput.BuildClipboardHtml(Layer1Out, _settings.Current.BilingualMode, _sourceSheetHtml))
             : BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetLayer2CopyableText(string? layout = null) =>
         Layer2HasCells
             ? WithHtmlTwin(
-                SpreadsheetOutput.BuildClipboard(_lastLayer2Result!, _settings.Current.BilingualModeLayer2),
-                SpreadsheetOutput.BuildClipboardHtml(_lastLayer2Result!, _settings.Current.BilingualModeLayer2, _sourceSheetHtml))
+                SpreadsheetOutput.BuildClipboard(Layer2Out, _settings.Current.BilingualModeLayer2),
+                SpreadsheetOutput.BuildClipboardHtml(Layer2Out, _settings.Current.BilingualModeLayer2, _sourceSheetHtml))
             : BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetBothLayersCopyableText(string? layout = null)
@@ -1361,11 +1371,11 @@ public partial class TranslationPopupWindow : Window
         if (Layer1HasCells && Layer2HasCells)
             return WithHtmlTwin(
                 SpreadsheetOutput.BuildClipboardBoth(
-                    _lastLayer1Result!, _settings.Current.BilingualMode,
-                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2),
+                    Layer1Out, _settings.Current.BilingualMode,
+                    Layer2Out, _settings.Current.BilingualModeLayer2),
                 SpreadsheetOutput.BuildClipboardBothHtml(
-                    _lastLayer1Result!, _settings.Current.BilingualMode,
-                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2,
+                    Layer1Out, _settings.Current.BilingualMode,
+                    Layer2Out, _settings.Current.BilingualModeLayer2,
                     _sourceSheetHtml));
 
         string t1 = GetLayer1RawText();
@@ -1486,13 +1496,95 @@ public partial class TranslationPopupWindow : Window
     private async void BtnReplaceLayer2_Click(object sender, RoutedEventArgs e) =>
         await ReplaceLayer2Async();
 
+    private TranslationResult Layer1Out => OutputResult(_lastLayer1Result!, _layer1Companion, _settings.Current.BilingualMode);
+    private TranslationResult Layer2Out => OutputResult(_lastLayer2Result!, _layer2Companion, _settings.Current.BilingualModeLayer2);
+
+    /// <summary>
+    /// "Dịch/EN" / "Dịch/VN": use the English / Vietnamese version as the line under the translation.
+    /// Other modes (or no companion yet): the result as it is (original text underneath).
+    /// </summary>
+    private static TranslationResult OutputResult(TranslationResult res, TranslationResult? companion, string? mode)
+    {
+        string? companionLang = BilingualFormatter.CompanionLanguage(mode);
+        if (companionLang == null || companion is not { Success: true } ||
+            !string.Equals(companion.TargetLanguage, companionLang, StringComparison.OrdinalIgnoreCase))
+            return res;
+
+        return new TranslationResult
+        {
+            Success = res.Success,
+            TranslatedText = res.TranslatedText,
+            TargetLanguage = res.TargetLanguage,
+            EngineUsed = res.EngineUsed,
+            ErrorMessage = res.ErrorMessage,
+            UsedFallback = res.UsedFallback,
+            MatchedGlossary = res.MatchedGlossary,
+            TranslatedCells = res.TranslatedCells,
+            // the companion (English / Vietnamese) version takes the place of the original underneath
+            ExtractedSourceText = companion.TranslatedText,
+            DetectedSourceLanguage = companion.TargetLanguage,
+            SourceCells = res.SourceCells != null ? (companion.TranslatedCells ?? res.SourceCells) : null
+        };
+    }
+
+    /// <summary>
+    /// For "Dịch/EN" / "Dịch/VN": when neither the original nor the translation is already English / Vietnamese,
+    /// translate the original once more into that language, then refresh the layer.
+    /// </summary>
+    private async Task FetchCompanionAsync(int layer)
+    {
+        var res = layer == 1 ? _lastLayer1Result : _lastLayer2Result;
+        string mode = layer == 1 ? _settings.Current.BilingualMode : _settings.Current.BilingualModeLayer2;
+        if (_isWriteMode || res is not { Success: true }) return;
+        if ((layer == 1 ? _layer1Companion : _layer2Companion) is { Success: true } existing &&
+            string.Equals(existing.TargetLanguage, BilingualFormatter.CompanionLanguage(mode), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        string source = !string.IsNullOrWhiteSpace(res.ExtractedSourceText) ? res.ExtractedSourceText! : _currentSourceText;
+        if (string.IsNullOrWhiteSpace(source) || source is "[OCR]" or "[AI Vision OCR]") return;
+
+        string srcLang = LanguageDetector.Detect(source);
+        if (!BilingualFormatter.NeedsCompanionTranslation(mode, srcLang, res.TargetLanguage)) return;
+        string companionLang = BilingualFormatter.CompanionLanguage(mode)!;
+
+        int version = ++_companionVersion[layer];
+        int layerVer = layer == 1 ? _layer1RequestVersion : _layer2RequestVersion;
+        try
+        {
+            var companion = _isSpreadsheetSource && res.SourceCells != null
+                ? await _orchestrator.TranslateCellsAsync(source, _currentEngine, companionLang)
+                : await _orchestrator.TranslateAsync(source, explicitEngine: _currentEngine, explicitTargetLang: companionLang);
+
+            // Ignore if something newer happened meanwhile
+            if (version != _companionVersion[layer] ||
+                layerVer != (layer == 1 ? _layer1RequestVersion : _layer2RequestVersion)) return;
+            if (!companion.Success) return;
+
+            if (layer == 1 && ReferenceEquals(res, _lastLayer1Result))
+            {
+                _layer1Companion = companion;
+                ApplyResult(_lastLayer1Result);
+            }
+            else if (layer == 2 && ReferenceEquals(res, _lastLayer2Result))
+            {
+                _layer2Companion = companion;
+                ApplyLayer2Result(_lastLayer2Result);
+            }
+            RepositionAfterContentUpdate();
+        }
+        catch
+        {
+            // Companion line is optional; keep the original underneath when it can't be fetched.
+        }
+    }
+
     private Task ReplaceLayer1Async(string? layout = null) =>
-        Layer1HasCells && TryWriteExcelCells(_lastLayer1Result!, _settings.Current.BilingualMode)
+        Layer1HasCells && TryWriteExcelCells(Layer1Out, _settings.Current.BilingualMode)
             ? Task.CompletedTask
             : ReplaceWithTextAsync(GetLayer1CopyableText(layout));
 
     private Task ReplaceLayer2Async(string? layout = null) =>
-        Layer2HasCells && TryWriteExcelCells(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
+        Layer2HasCells && TryWriteExcelCells(Layer2Out, _settings.Current.BilingualModeLayer2)
             ? Task.CompletedTask
             : ReplaceWithTextAsync(GetLayer2CopyableText(layout));
 

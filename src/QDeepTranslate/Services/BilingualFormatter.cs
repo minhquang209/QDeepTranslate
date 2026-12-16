@@ -12,6 +12,8 @@ public static class BilingualFormatter
     public const string ViEn = "VI/EN";
     public const string SrcTgt = "SRC/TGT";
     public const string TgtSrc = "TGT/SRC";
+    public const string TgtEn = "TGT/EN"; // translation on top, English version below
+    public const string TgtVi = "TGT/VI"; // translation on top, Vietnamese version below
 
     private const string NL = "\r\n";
 
@@ -21,7 +23,30 @@ public static class BilingualFormatter
         if (string.Equals(mode?.Trim(), ViEn, StringComparison.OrdinalIgnoreCase)) return ViEn;
         if (string.Equals(mode?.Trim(), SrcTgt, StringComparison.OrdinalIgnoreCase)) return SrcTgt;
         if (string.Equals(mode?.Trim(), TgtSrc, StringComparison.OrdinalIgnoreCase)) return TgtSrc;
+        if (string.Equals(mode?.Trim(), TgtEn, StringComparison.OrdinalIgnoreCase)) return TgtEn;
+        if (string.Equals(mode?.Trim(), TgtVi, StringComparison.OrdinalIgnoreCase)) return TgtVi;
         return Off;
+    }
+
+    /// <summary>
+    /// For "Dịch/EN" and "Dịch/VN": the language shown under the translation ("en" / "vi"); null for other modes.
+    /// The caller passes that version as the "source" (the original text when it already is that language,
+    /// otherwise an extra translation into it).
+    /// </summary>
+    public static string? CompanionLanguage(string? mode) => Normalize(mode) switch
+    {
+        TgtEn => "en",
+        TgtVi => "vi",
+        _ => null
+    };
+
+    /// <summary>True when an extra translation is needed to show the companion line.</summary>
+    public static bool NeedsCompanionTranslation(string? mode, string? sourceLang, string? targetLang)
+    {
+        string? comp = CompanionLanguage(mode);
+        if (comp == null) return false;
+        return !string.Equals(sourceLang, comp, StringComparison.OrdinalIgnoreCase) &&
+               !string.Equals(targetLang, comp, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsOn(string? mode) => Normalize(mode) != Off;
@@ -52,7 +77,7 @@ public static class BilingualFormatter
         string m = Normalize(mode);
         bool translationFirst;
         if (m == SrcTgt) translationFirst = false;
-        else if (m == TgtSrc) translationFirst = true;
+        else if (m == TgtSrc || m == TgtEn || m == TgtVi) translationFirst = true;
         else
         {
             var (top, _) = GetLanguages(m);

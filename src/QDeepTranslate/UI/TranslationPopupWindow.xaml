@@ -240,6 +240,8 @@
                             <ComboBoxItem Content="VI/EN" Tag="VI/EN"/>
                             <ComboBoxItem Content="Gốc/Dịch" Tag="SRC/TGT"/>
                             <ComboBoxItem Content="Dịch/Gốc" Tag="TGT/SRC"/>
+                            <ComboBoxItem Content="Dịch/EN" Tag="TGT/EN" ToolTip="Bản dịch ở trên, bản tiếng Anh ở dưới"/>
+                            <ComboBoxItem Content="Dịch/VN" Tag="TGT/VI" ToolTip="Bản dịch ở trên, bản tiếng Việt ở dưới"/>
                         </ComboBox>
                     </StackPanel>
 
@@ -573,6 +575,8 @@
                             <ComboBoxItem Content="Tắt" Tag="Off"/>
                             <ComboBoxItem Content="Gốc/Dịch" Tag="SRC/TGT"/>
                             <ComboBoxItem Content="Dịch/Gốc" Tag="TGT/SRC"/>
+                            <ComboBoxItem Content="Dịch/EN" Tag="TGT/EN" ToolTip="Bản dịch ở trên, bản tiếng Anh ở dưới"/>
+                            <ComboBoxItem Content="Dịch/VN" Tag="TGT/VI" ToolTip="Bản dịch ở trên, bản tiếng Việt ở dưới"/>
                             <ComboBoxItem Content="EN/VI" Tag="EN/VI"/>
                             <ComboBoxItem Content="VI/EN" Tag="VI/EN"/>
                         </ComboBox>

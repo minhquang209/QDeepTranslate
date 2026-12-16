@@ -571,6 +571,8 @@
                                         <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
                                         <ComboBoxItem Content="Gốc trên, Dịch dưới" Tag="SRC/TGT"/>
                                         <ComboBoxItem Content="Dịch trên, Gốc dưới" Tag="TGT/SRC"/>
+                                        <ComboBoxItem Content="Dịch/EN (Dịch trên, tiếng Anh dưới)" Tag="TGT/EN"/>
+                                        <ComboBoxItem Content="Dịch/VN (Dịch trên, tiếng Việt dưới)" Tag="TGT/VI"/>
                                     </ComboBox>
                                 </StackPanel>
 
@@ -603,6 +605,8 @@
                                         <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
                                         <ComboBoxItem Content="Gốc trên, Dịch dưới" Tag="SRC/TGT"/>
                                         <ComboBoxItem Content="Dịch trên, Gốc dưới" Tag="TGT/SRC"/>
+                                        <ComboBoxItem Content="Dịch/EN (Dịch trên, tiếng Anh dưới)" Tag="TGT/EN"/>
+                                        <ComboBoxItem Content="Dịch/VN (Dịch trên, tiếng Việt dưới)" Tag="TGT/VI"/>
                                     </ComboBox>
                                 </StackPanel>
 

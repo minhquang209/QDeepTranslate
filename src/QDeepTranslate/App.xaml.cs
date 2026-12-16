@@ -314,6 +314,30 @@ public partial class App : Wpf.Application
             : await _orchestrator.TranslateAsync(text);
         if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
         {
+            // "Dịch/EN" / "Dịch/VN": put the English / Vietnamese version under the translation
+            if (BilingualFormatter.NeedsCompanionTranslation(s.BilingualMode, LanguageDetector.Detect(text), res.TargetLanguage))
+            {
+                string companionLang = BilingualFormatter.CompanionLanguage(s.BilingualMode)!;
+                var companion = fromSheet
+                    ? await _orchestrator.TranslateCellsAsync(text, null, companionLang)
+                    : await _orchestrator.TranslateAsync(text, explicitTargetLang: companionLang);
+                if (companion.Success)
+                {
+                    res = new Models.TranslationResult
+                    {
+                        Success = true,
+                        TranslatedText = res.TranslatedText,
+                        TargetLanguage = res.TargetLanguage,
+                        EngineUsed = res.EngineUsed,
+                        TranslatedCells = res.TranslatedCells,
+                        SourceCells = res.SourceCells != null ? (companion.TranslatedCells ?? res.SourceCells) : null,
+                        ExtractedSourceText = companion.TranslatedText,
+                        DetectedSourceLanguage = companionLang
+                    };
+                    text = companion.TranslatedText;
+                }
+            }
+
             // Excel: write straight into each cell — bilingual text stays inside ONE cell, merges/format kept
             if (fromSheet && excelSelection != null && SpreadsheetOutput.HasCells(res) &&
                 ExcelComBridge.MatchesGrid(excelSelection, res.SourceCells!) &&
