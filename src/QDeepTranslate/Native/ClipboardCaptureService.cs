@@ -31,13 +31,34 @@ public sealed class ClipboardCaptureService
     /// <summary>
     /// Reads the current clipboard text directly (ideal for Ctrl+C+C where the OS/app already copied).
     /// </summary>
+    /// <summary>True when the text last read/captured was copied from spreadsheet cells (Excel).</summary>
+    public bool LastCaptureWasSpreadsheet { get; private set; }
+
+    private static bool ClipboardHasSpreadsheetCells()
+    {
+        try
+        {
+            return Wpf.Clipboard.ContainsData("XML Spreadsheet") ||
+                   Wpf.Clipboard.ContainsData("Biff12") ||
+                   Wpf.Clipboard.ContainsData("Biff8");
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task<string?> ReadCurrentClipboardTextAsync(int initialWaitMs = 35)
     {
         if (initialWaitMs > 0)
             await Task.Delay(initialWaitMs);
 
+        LastCaptureWasSpreadsheet = false;
         return await RunOnStaRetryAsync(() =>
-            Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null);
+        {
+            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells();
+            return Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null;
+        });
     }
 
     /// <summary>
@@ -64,11 +85,15 @@ public sealed class ClipboardCaptureService
             }
         }
 
+        LastCaptureWasSpreadsheet = false;
         if (!seqChanged)
             return null;
 
         string? captured = await RunOnStaRetryAsync(() =>
-            Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null);
+        {
+            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells();
+            return Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null;
+        });
 
         if (backup != null && backup.HasContent)
         {

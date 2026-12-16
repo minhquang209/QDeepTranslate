@@ -240,7 +240,7 @@ public partial class App : Wpf.Application
         if (_clipboard == null || _popup == null) return;
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
-        await _popup.ShowAndTranslateAsync(text, anchorPt);
+        await _popup.ShowAndTranslateAsync(text, anchorPt, fromSpreadsheet: _clipboard.LastCaptureWasSpreadsheet);
     }
 
     private async Task HandleDoubleTapAsync()
@@ -252,7 +252,7 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.ReadCurrentClipboardTextAsync(initialWaitMs: 35);
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        await _popup.ShowAndTranslateAsync(text, pt);
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: _clipboard.LastCaptureWasSpreadsheet);
     }
 
     private async Task HandleTranslateHotkeyAsync()
@@ -264,7 +264,7 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        await _popup.ShowAndTranslateAsync(text, pt);
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: _clipboard.LastCaptureWasSpreadsheet);
     }
 
     private async Task HandleRewriteHotkeyAsync()
@@ -284,11 +284,27 @@ public partial class App : Wpf.Application
 
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
+        var s = _settings!.Current;
 
-        var res = await _orchestrator.TranslateAsync(text);
+        var res = fromSheet
+            ? await _orchestrator.TranslateCellsAsync(text)
+            : await _orchestrator.TranslateAsync(text);
         if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
         {
-            await _clipboard.ReplaceSelectionAsync(res.TranslatedText);
+            string output;
+            if (fromSheet && SpreadsheetOutput.HasCells(res))
+            {
+                // Excel: every value (bilingual or not) goes back into its own cell
+                output = SpreadsheetOutput.BuildClipboard(res, s.BilingualMode);
+            }
+            else
+            {
+                string formatted = BilingualFormatter.Format(
+                    text, res.TranslatedText, LanguageDetector.Detect(text), res.TargetLanguage, s.BilingualMode);
+                output = BilingualFormatter.ApplyLayout(formatted, s.CopyLayout);
+            }
+            await _clipboard.ReplaceSelectionAsync(output);
         }
         else if (_popup != null)
         {

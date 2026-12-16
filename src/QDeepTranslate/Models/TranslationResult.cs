@@ -11,4 +11,8 @@ public sealed class TranslationResult
     public string? ErrorMessage { get; init; }
     public bool UsedFallback { get; init; }
     public IReadOnlyList<GlossaryEntry> MatchedGlossary { get; init; } = Array.Empty<GlossaryEntry>();
+
+    // Set only when the source was a block of spreadsheet (Excel) cells, translated cell by cell.
+    public IReadOnlyList<IReadOnlyList<string>>? SourceCells { get; init; }
+    public IReadOnlyList<IReadOnlyList<string>>? TranslatedCells { get; init; }
 }

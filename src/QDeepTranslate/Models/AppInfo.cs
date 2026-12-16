@@ -23,6 +23,17 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.0.8",
+            "2026-12-16",
+            "Dịch Excel theo từng ô — song ngữ nằm gọn trong 1 ô",
+            new[]
+            {
+                "Khi chọn các ô Excel rồi dịch, app tự nhận ra và dịch riêng từng ô; Thay thế / Sao chép dán lại đúng hàng, đúng cột, mỗi ô giữ nguyên ô của nó (ô trống vẫn trống, tối đa 300 ô mỗi lần).",
+                "Bật Song ngữ thì bản gốc + bản dịch nằm chung trong 1 ô (xuống dòng trong ô như Alt+Enter), không tràn sang hàng dưới.",
+                "Phím Dịch & thay thế (Ctrl+Shift+M) nay áp dụng luôn chế độ Song ngữ Lớp 1 và kiểu sao chép đã chọn.",
+                "Sửa lỗi: danh sách 'ứng dụng loại trừ' (mặc định có EXCEL) chặn cả phím tắt Ctrl+M / Alt+W; nay chỉ tắt icon nổi và Ctrl+C+C đúng như mô tả."
+            }),
+        new ChangelogEntry(
             "v1.0.7",
             "2026-12-16",
             "Ghim cửa sổ giữ nguyên vị trí khi dịch đoạn mới",

@@ -160,29 +160,26 @@ public sealed class GlobalHookService : IDisposable
 
                         if (_rewriteSpec.IsValid && vk == _rewriteSpec.VirtualKeyCode && _rewriteSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            if (!IsForegroundProcessExcluded())
-                            {
-                                _dispatcher.BeginInvoke(() => RewriteHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                                return new IntPtr(1);
-                            }
+                            // Explicit hotkeys work in every app (incl. Excel); the exclusion list only
+                            // silences the passive triggers (floating icon, double Ctrl+C).
+                            _dispatcher.BeginInvoke(() => RewriteHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                            return new IntPtr(1);
                         }
 
                         if (_replaceSpec.IsValid && vk == _replaceSpec.VirtualKeyCode && _replaceSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            if (!IsForegroundProcessExcluded())
-                            {
-                                _dispatcher.BeginInvoke(() => ReplaceHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                                return new IntPtr(1);
-                            }
+                            // Explicit hotkeys work in every app (incl. Excel); the exclusion list only
+                            // silences the passive triggers (floating icon, double Ctrl+C).
+                            _dispatcher.BeginInvoke(() => ReplaceHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                            return new IntPtr(1);
                         }
 
                         if (_translateSpec.IsValid && vk == _translateSpec.VirtualKeyCode && _translateSpec.MatchesModifiers(ctrl, alt, shift))
                         {
-                            if (!IsForegroundProcessExcluded())
-                            {
-                                _dispatcher.BeginInvoke(() => TranslateHotkeyTriggered?.Invoke(this, EventArgs.Empty));
-                                return new IntPtr(1);
-                            }
+                            // Explicit hotkeys work in every app (incl. Excel); the exclusion list only
+                            // silences the passive triggers (floating icon, double Ctrl+C).
+                            _dispatcher.BeginInvoke(() => TranslateHotkeyTriggered?.Invoke(this, EventArgs.Empty));
+                            return new IntPtr(1);
                         }
                     }
                 }

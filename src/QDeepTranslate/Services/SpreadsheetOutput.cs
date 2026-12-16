@@ -1,0 +1,65 @@
+using QDeepTranslate.Models;
+
+namespace QDeepTranslate.Services;
+
+/// <summary>
+/// Turns a cell-by-cell translation (from Excel) into what the popup shows and what is pasted back:
+/// one value per cell; with bilingual on, source + translation stay together INSIDE the same cell.
+/// </summary>
+public static class SpreadsheetOutput
+{
+    public static bool HasCells(TranslationResult? res) =>
+        res?.SourceCells != null && res.TranslatedCells != null;
+
+    public static string CellValue(string source, string translation, string? targetLang, string? bilingualMode)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return string.Empty;
+        if (!BilingualFormatter.IsOn(bilingualMode)) return translation;
+        // Inside one cell keep it tight: no empty lines between the language pairs.
+        return BilingualFormatter.RemoveBlankLines(
+            BilingualFormatter.Format(source, translation, LanguageDetector.Detect(source), targetLang, bilingualMode));
+    }
+
+    private static IEnumerable<(int Row, int Col, string Value)> Values(TranslationResult res, string? mode)
+    {
+        var src = res.SourceCells!;
+        var tr = res.TranslatedCells!;
+        for (int r = 0; r < src.Count; r++)
+            for (int c = 0; c < src[r].Count; c++)
+            {
+                string t = r < tr.Count && c < tr[r].Count ? tr[r][c] : string.Empty;
+                yield return (r, c, CellValue(src[r][c], t, res.TargetLanguage, mode));
+            }
+    }
+
+    /// <summary>Popup text: one cell after another (blank line between cells when bilingual).</summary>
+    public static string BuildDisplay(TranslationResult res, string? mode)
+    {
+        string sep = BilingualFormatter.IsOn(mode) ? "\r\n\r\n" : "\r\n";
+        return string.Join(sep, Values(res, mode).Select(v => v.Value).Where(v => !string.IsNullOrWhiteSpace(v)));
+    }
+
+    /// <summary>Clipboard text for Excel: same rows/columns as the selection, each value kept in its cell.</summary>
+    public static string BuildClipboard(TranslationResult res, string? mode)
+    {
+        var src = res.SourceCells!;
+        var grid = src.Select(r => new string[r.Count]).ToArray();
+        foreach (var (row, col, value) in Values(res, mode))
+            grid[row][col] = value;
+        return SpreadsheetText.Build(grid);
+    }
+
+    /// <summary>Layer 1 and Layer 2 together in each cell (Layer 2 on the line below).</summary>
+    public static string BuildClipboardBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2)
+    {
+        var src = layer1.SourceCells!;
+        var grid = src.Select(r => new string[r.Count]).ToArray();
+        var v2 = Values(layer2, mode2).ToDictionary(v => (v.Row, v.Col), v => v.Value);
+        foreach (var (row, col, value) in Values(layer1, mode1))
+        {
+            string second = v2.TryGetValue((row, col), out var s2) ? s2 : string.Empty;
+            grid[row][col] = string.IsNullOrWhiteSpace(second) ? value : value + "\n" + second;
+        }
+        return SpreadsheetText.Build(grid);
+    }
+}

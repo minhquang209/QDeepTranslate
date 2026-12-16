@@ -38,6 +38,7 @@ public partial class TranslationPopupWindow : Window
     private bool _showCleanWriteText;
     private TranslationResult? _lastLayer1Result;
     private TranslationResult? _lastLayer2Result;
+    private bool _isSpreadsheetSource; // source copied from Excel cells → translate & paste back cell by cell
     private bool _isTemporaryWheelZoomed;
     private double _sessionFontSize = ResponsiveTypography.DefaultBaseFontSize;
     private PhysicalPoint _anchorPoint;
@@ -68,8 +69,10 @@ public partial class TranslationPopupWindow : Window
         string sourceText,
         PhysicalPoint anchorPoint,
         string? explicitEngine = null,
-        bool focusInput = false)
+        bool focusInput = false,
+        bool fromSpreadsheet = false)
     {
+        _isSpreadsheetSource = fromSpreadsheet && !string.IsNullOrWhiteSpace(sourceText);
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -139,6 +142,7 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint,
         bool focusInput = false)
     {
+        _isSpreadsheetSource = false;
         _isWriteMode = true;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _showCleanWriteText = false;
@@ -190,6 +194,7 @@ public partial class TranslationPopupWindow : Window
         TranslationResult result,
         PhysicalPoint anchorPoint)
     {
+        _isSpreadsheetSource = false;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -242,6 +247,7 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint,
         string engineTag = "AI")
     {
+        _isSpreadsheetSource = false;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _activeLayer2Cts?.Cancel();
@@ -477,12 +483,10 @@ public partial class TranslationPopupWindow : Window
 
         try
         {
-            var res = await _orchestrator.TranslateAsync(
-                _currentSourceText,
-                explicitEngine: _currentEngine,
-                explicitTargetLang: _currentTargetLang,
-                ct: ct,
-                onStatus: msg => Dispatcher.BeginInvoke(() =>
+            var res = await TranslateCurrentAsync(
+                _currentTargetLang,
+                ct,
+                msg => Dispatcher.BeginInvoke(() =>
                 {
                     if (reqVer == _layer1RequestVersion && TxtLoading.Visibility == Visibility.Visible)
                         TxtLoading.Text = msg;
@@ -536,12 +540,10 @@ public partial class TranslationPopupWindow : Window
 
         try
         {
-            var res = await _orchestrator.TranslateAsync(
-                _currentSourceText,
-                explicitEngine: _currentEngine,
-                explicitTargetLang: _currentLayer2TargetLang,
-                ct: ct,
-                onStatus: msg => Dispatcher.BeginInvoke(() =>
+            var res = await TranslateCurrentAsync(
+                _currentLayer2TargetLang,
+                ct,
+                msg => Dispatcher.BeginInvoke(() =>
                 {
                     if (reqVer == _layer2RequestVersion && TxtLoadingLayer2.Visibility == Visibility.Visible)
                         TxtLoadingLayer2.Text = msg;
@@ -1070,8 +1072,19 @@ public partial class TranslationPopupWindow : Window
         await Task.CompletedTask;
     }
 
+    /// <summary>Translates the current source: cell by cell when it came from Excel, otherwise as one text.</summary>
+    private Task<TranslationResult> TranslateCurrentAsync(string targetLang, CancellationToken ct, Action<string>? onStatus)
+    {
+        if (_isSpreadsheetSource)
+            return _orchestrator.TranslateCellsAsync(_currentSourceText, _currentEngine, targetLang, ct, onStatus);
+        return _orchestrator.TranslateAsync(
+            _currentSourceText, explicitEngine: _currentEngine, explicitTargetLang: targetLang, ct: ct, onStatus: onStatus);
+    }
+
     private string FormatBilingual(TranslationResult res, string? mode)
     {
+        if (!_isWriteMode && SpreadsheetOutput.HasCells(res))
+            return SpreadsheetOutput.BuildDisplay(res, mode);
         if (_isWriteMode || !BilingualFormatter.IsOn(mode))
             return res.TranslatedText;
 
@@ -1301,14 +1314,27 @@ public partial class TranslationPopupWindow : Window
             : TxtResultLayer2.Text;
 
     // Copy / Replace use the layout chosen with the ↕ / ≡ button (or the right-click menu).
+    // Excel source: paste back cell by cell (each value — bilingual or not — stays inside its own cell).
+    private bool Layer1HasCells => !_isWriteMode && _lastResultSuccess && SpreadsheetOutput.HasCells(_lastLayer1Result);
+    private bool Layer2HasCells => _lastLayer2Success && SpreadsheetOutput.HasCells(_lastLayer2Result);
+
     private string GetLayer1CopyableText(string? layout = null) =>
-        BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
+        Layer1HasCells
+            ? SpreadsheetOutput.BuildClipboard(_lastLayer1Result!, _settings.Current.BilingualMode)
+            : BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetLayer2CopyableText(string? layout = null) =>
-        BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
+        Layer2HasCells
+            ? SpreadsheetOutput.BuildClipboard(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
+            : BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetBothLayersCopyableText(string? layout = null)
     {
+        if (Layer1HasCells && Layer2HasCells)
+            return SpreadsheetOutput.BuildClipboardBoth(
+                _lastLayer1Result!, _settings.Current.BilingualMode,
+                _lastLayer2Result!, _settings.Current.BilingualModeLayer2);
+
         string t1 = GetLayer1RawText();
         string t2 = GetLayer2RawText();
         bool ok1 = !string.IsNullOrWhiteSpace(t1) && !t1.StartsWith("⚠");

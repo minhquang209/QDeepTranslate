@@ -613,7 +613,7 @@
                                   ToolTip="Zoom tạm thời cho lần xem hiện tại; khi văn bản dài có thanh cuộn sẽ tự nhường con lăn cho cuộn đọc"/>
                         <CheckBox x:Name="ChkRunAtStartup" Content="Khởi động cùng Windows" Margin="0,0,0,10"/>
 
-                        <TextBlock Text="Loại trừ ứng dụng không hiện icon nổi (cách nhau bởi dấu phẩy, không cần .exe):" Margin="0,0,0,4"/>
+                        <TextBlock Text="Ứng dụng không hiện icon nổi và không bắt Ctrl+C+C (phím tắt Ctrl+M, Alt+W... vẫn dùng được; cách nhau bởi dấu phẩy, không cần .exe):" TextWrapping="Wrap" Margin="0,0,0,4"/>
                         <TextBox x:Name="TxtExcludedProcesses" Height="26" VerticalContentAlignment="Center"/>
                     </StackPanel>
                 </ScrollViewer>

@@ -127,6 +127,110 @@ public sealed class TranslationOrchestrator
         return result;
     }
 
+    public const int MaxSpreadsheetCells = 300;
+
+    /// <summary>
+    /// Translates a block of spreadsheet cells one cell at a time (up to 4 in parallel), so every
+    /// translation can be written back into exactly the same cell. Empty cells stay empty.
+    /// </summary>
+    public async Task<TranslationResult> TranslateCellsAsync(
+        string sourceText,
+        string? explicitEngine = null,
+        string? explicitTargetLang = null,
+        CancellationToken ct = default,
+        Action<string>? onStatus = null)
+    {
+        var grid = SpreadsheetText.Parse(sourceText);
+        int total = grid.Sum(r => r.Count(c => !string.IsNullOrWhiteSpace(c)));
+        if (total == 0)
+            return new TranslationResult { Success = true, EngineUsed = explicitEngine ?? _settings.Current.ActiveEngine };
+
+        if (total > MaxSpreadsheetCells)
+        {
+            return new TranslationResult
+            {
+                Success = false,
+                EngineUsed = explicitEngine ?? _settings.Current.ActiveEngine,
+                ErrorMessage = $"Vùng chọn có {total} ô có chữ — tối đa {MaxSpreadsheetCells} ô mỗi lần. Hãy chọn vùng nhỏ hơn."
+            };
+        }
+
+        // Same target language for the whole block (decided from all the text together)
+        string targetLang = string.IsNullOrWhiteSpace(explicitTargetLang)
+            ? LanguageDetector.ResolveTargetLanguage(
+                sourceText,
+                _settings.Current.PrimaryTargetLanguage,
+                _settings.Current.SecondaryTargetLanguage)
+            : explicitTargetLang;
+
+        var translated = grid.Select(r => r.Select(_ => string.Empty).ToArray()).ToArray();
+        var results = new List<TranslationResult>();
+        var gate = new SemaphoreSlim(4);
+        int done = 0;
+        var jobs = new List<Task>();
+
+        for (int r = 0; r < grid.Count; r++)
+        {
+            for (int c = 0; c < grid[r].Count; c++)
+            {
+                string cellText = grid[r][c];
+                if (string.IsNullOrWhiteSpace(cellText)) continue;
+                int row = r, col = c;
+                jobs.Add(Task.Run(async () =>
+                {
+                    await gate.WaitAsync(ct);
+                    try
+                    {
+                        var res = await TranslateAsync(cellText, explicitEngine, targetLang, "auto", ct);
+                        lock (results) results.Add(res);
+                        translated[row][col] = res.Success ? res.TranslatedText.Trim() : cellText;
+                        int n = Interlocked.Increment(ref done);
+                        if (total > 1) onStatus?.Invoke($"Đang dịch từng ô Excel... {n}/{total}");
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                }, ct));
+            }
+        }
+
+        await Task.WhenAll(jobs);
+
+        var failures = results.Where(x => !x.Success).ToList();
+        var firstOk = results.FirstOrDefault(x => x.Success);
+        var translatedGrid = translated.Select(row => (IReadOnlyList<string>)row).ToList();
+        var sourceGrid = grid.Select(row => (IReadOnlyList<string>)row).ToList();
+
+        if (firstOk == null)
+        {
+            return new TranslationResult
+            {
+                Success = false,
+                EngineUsed = failures.FirstOrDefault()?.EngineUsed ?? (explicitEngine ?? string.Empty),
+                TargetLanguage = targetLang,
+                ErrorMessage = failures.FirstOrDefault()?.ErrorMessage ?? "Không dịch được các ô đã chọn."
+            };
+        }
+
+        // Plain view: one cell per line (rows keep their order)
+        string plain = string.Join("\r\n", translatedGrid.SelectMany(r => r).Where(t => !string.IsNullOrWhiteSpace(t)));
+
+        return new TranslationResult
+        {
+            Success = true,
+            TranslatedText = plain,
+            DetectedSourceLanguage = LanguageDetector.Detect(sourceText),
+            TargetLanguage = targetLang,
+            EngineUsed = firstOk.EngineUsed,
+            UsedFallback = results.Any(x => x.UsedFallback),
+            ErrorMessage = failures.Count > 0 ? $"{failures.Count}/{total} ô không dịch được (giữ nguyên chữ gốc)." : null,
+            MatchedGlossary = _glossary.FindMatches(sourceText),
+            SourceCells = sourceGrid,
+            TranslatedCells = translatedGrid
+        };
+    }
+
     /// <summary>
     /// Builds the effective priority chain: the user's list (duplicates/blank removed, unknown names dropped),
     /// with Google appended as a final safety net when it is not already in the list.
