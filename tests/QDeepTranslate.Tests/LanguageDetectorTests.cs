@@ -91,9 +91,9 @@ public sealed class LanguageDetectorTests
     [Fact]
     public void ExposesAuthorDetailsOriginCreditAndFullChangelog()
     {
-        Assert.Contains("Nguyễn Đình Nam", AppInfo.Author);
-        Assert.Contains("0349667693", AppInfo.Author);
-        Assert.Contains("MEP Engineer", AppInfo.Author);
+        Assert.Contains("Nguyễn Minh Quang", AppInfo.Author);
+        Assert.Contains("0972732750", AppInfo.Author);
+        Assert.Contains("quang.nm200989@gmail.com", AppInfo.Author);
         Assert.Contains("QTranslate", AppInfo.OriginNote);
 
         string changelog = AppInfo.FormatFullChangelog();

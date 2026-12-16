@@ -89,8 +89,8 @@ public partial class FloatingIconWindow : Window
     {
         if (dark)
         {
-            BadgeBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59));
-            BadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(71, 85, 105));
+            BadgeBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 0, 0));
+            BadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(160, 160, 160));
         }
         else
         {

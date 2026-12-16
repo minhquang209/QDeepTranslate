@@ -15,7 +15,11 @@
         ResizeMode="NoResize"
         KeyDown="Window_KeyDown"
         PreviewMouseWheel="Window_PreviewMouseWheel"
-        Deactivated="Window_Deactivated">
+        Deactivated="Window_Deactivated"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
     <Window.Resources>
         <Style x:Key="PillBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>

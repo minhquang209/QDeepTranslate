@@ -258,16 +258,17 @@ public partial class SettingsWindow : Window
         bool dark = string.Equals(theme, "Dark", StringComparison.OrdinalIgnoreCase);
         if (dark)
         {
-            Resources["WinBg"] = BrushFromRgb(15, 23, 42);
-            Resources["CardBg"] = BrushFromRgb(30, 41, 59);
-            Resources["SubCardBg"] = BrushFromRgb(15, 23, 42);
-            Resources["BorderClr"] = BrushFromRgb(71, 85, 105);
-            Resources["SubBorderClr"] = BrushFromRgb(51, 65, 85);
-            Resources["TextPrimary"] = BrushFromRgb(241, 245, 249);
-            Resources["TextMuted"] = BrushFromRgb(148, 163, 184);
-            Resources["InputBg"] = BrushFromRgb(15, 23, 42);
-            Resources["BtnBg"] = BrushFromRgb(51, 65, 85);
-            Resources["BtnFg"] = BrushFromRgb(241, 245, 249);
+            // High-contrast dark: pure black surfaces, pure white text
+            Resources["WinBg"] = BrushFromRgb(0, 0, 0);
+            Resources["CardBg"] = BrushFromRgb(18, 18, 18);
+            Resources["SubCardBg"] = BrushFromRgb(0, 0, 0);
+            Resources["BorderClr"] = BrushFromRgb(128, 128, 128);
+            Resources["SubBorderClr"] = BrushFromRgb(80, 80, 80);
+            Resources["TextPrimary"] = BrushFromRgb(255, 255, 255);
+            Resources["TextMuted"] = BrushFromRgb(210, 210, 210);
+            Resources["InputBg"] = BrushFromRgb(10, 10, 10);
+            Resources["BtnBg"] = BrushFromRgb(45, 45, 45);
+            Resources["BtnFg"] = BrushFromRgb(255, 255, 255);
         }
         else
         {

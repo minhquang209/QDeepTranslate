@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.4"
+  #define AppVersion "1.0.5"
 #endif
 
 [Setup]
@@ -7,8 +7,8 @@ AppId={{8D6B5F2B-4E19-4C7A-9E38-6A22E7F4B109}
 AppName=QDeepTranslate
 AppVersion={#AppVersion}
 AppVerName=QDeepTranslate {#AppVersion}
-AppPublisher=Nguyễn Đình Nam (MEP Engineer)
-AppPublisherURL=https://github.com/ndnam7693/QDeepTranslate
+AppPublisher=Nguyễn Minh Quang
+AppPublisherURL=https://github.com/minhquang209/QDeepTranslate
 AppSupportURL=https://github.com/minhquang209/QDeepTranslate/releases
 AppUpdatesURL=https://github.com/minhquang209/QDeepTranslate/releases
 DefaultDirName={autopf}\QDeepTranslate

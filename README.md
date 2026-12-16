@@ -23,7 +23,7 @@
 
 ## Tải về & Sử dụng
 
-Tải file `QDeepTranslate.exe` mới nhất tại: https://github.com/ndnam7693/QDeepTranslate/releases/latest và chạy trực tiếp (bản Standalone tự chạy trên Windows 10/11 64-bit, không cần cài thêm thư viện).
+Tải file `QDeepTranslate.exe` mới nhất tại: https://github.com/minhquang209/QDeepTranslate/releases/latest và chạy trực tiếp (bản Standalone tự chạy trên Windows 10/11 64-bit, không cần cài thêm thư viện).
 
 ## Tự biên dịch từ mã nguồn
 
@@ -33,3 +33,9 @@ Yêu cầu `.NET 8 SDK` (`net8.0-windows10.0.19041.0`):
 dotnet test QDeepTranslate.sln
 powershell -ExecutionPolicy Bypass -File .\publish_selfcontained.ps1
 ```
+
+## Tác giả
+
+Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com
+
+Phát triển tiếp từ mã nguồn [QDeepTranslate](https://github.com/ndnam7693/QDeepTranslate) của ndnam7693.

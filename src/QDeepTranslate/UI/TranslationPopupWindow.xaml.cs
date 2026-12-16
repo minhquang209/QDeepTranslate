@@ -716,11 +716,11 @@ public partial class TranslationPopupWindow : Window
         TxtDiffResult.Inlines.Clear();
         bool dark = string.Equals(_settings.Current.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
 
-        var removedBg = dark ? BrushFromRgb(127, 29, 29) : BrushFromRgb(254, 226, 226);
-        var removedFg = dark ? BrushFromRgb(252, 165, 165) : BrushFromRgb(185, 28, 28);
-        var addedBg = dark ? BrushFromRgb(20, 83, 45) : BrushFromRgb(220, 252, 231);
-        var addedFg = dark ? BrushFromRgb(134, 239, 172) : BrushFromRgb(21, 128, 61);
-        var normalFg = dark ? BrushFromRgb(241, 245, 249) : BrushFromRgb(15, 23, 42);
+        var removedBg = dark ? BrushFromRgb(110, 0, 0) : BrushFromRgb(254, 226, 226);
+        var removedFg = dark ? BrushFromRgb(255, 200, 200) : BrushFromRgb(185, 28, 28);
+        var addedBg = dark ? BrushFromRgb(0, 80, 25) : BrushFromRgb(220, 252, 231);
+        var addedFg = dark ? BrushFromRgb(190, 255, 200) : BrushFromRgb(21, 128, 61);
+        var normalFg = dark ? BrushFromRgb(255, 255, 255) : BrushFromRgb(15, 23, 42);
 
         var segments = TextDiffService.ComputeDiff(_currentSourceText, _lastCleanResultText);
         for (int i = 0; i < segments.Count; i++)
@@ -773,21 +773,21 @@ public partial class TranslationPopupWindow : Window
 
         if (dark)
         {
-            RootCard.Background = BrushFromRgb(30, 41, 59);
-            RootCard.BorderBrush = BrushFromRgb(71, 85, 105);
-            HeaderBorder.Background = BrushFromRgb(15, 23, 42);
-            HeaderBorder.BorderBrush = BrushFromRgb(51, 65, 85);
-            RewriteBarBorder.Background = BrushFromRgb(15, 23, 42);
-            RewriteBarBorder.BorderBrush = BrushFromRgb(51, 65, 85);
-            SourceResultSplitter.BorderBrush = BrushFromRgb(51, 65, 85);
-            SourceResultSplitter.Foreground = BrushFromRgb(71, 85, 105);
-            Layer2Splitter.BorderBrush = BrushFromRgb(51, 65, 85);
-            Layer2Splitter.Foreground = BrushFromRgb(71, 85, 105);
-            GlossaryStripBorder.Background = BrushFromRgb(15, 23, 42);
-            GlossaryStripBorder.BorderBrush = BrushFromRgb(51, 65, 85);
+            RootCard.Background = BrushFromRgb(0, 0, 0);
+            RootCard.BorderBrush = BrushFromRgb(128, 128, 128);
+            HeaderBorder.Background = BrushFromRgb(20, 20, 20);
+            HeaderBorder.BorderBrush = BrushFromRgb(90, 90, 90);
+            RewriteBarBorder.Background = BrushFromRgb(20, 20, 20);
+            RewriteBarBorder.BorderBrush = BrushFromRgb(90, 90, 90);
+            SourceResultSplitter.BorderBrush = BrushFromRgb(90, 90, 90);
+            SourceResultSplitter.Foreground = BrushFromRgb(140, 140, 140);
+            Layer2Splitter.BorderBrush = BrushFromRgb(90, 90, 90);
+            Layer2Splitter.Foreground = BrushFromRgb(140, 140, 140);
+            GlossaryStripBorder.Background = BrushFromRgb(20, 20, 20);
+            GlossaryStripBorder.BorderBrush = BrushFromRgb(90, 90, 90);
 
-            var fg = BrushFromRgb(241, 245, 249);
-            var mutedFg = BrushFromRgb(148, 163, 184);
+            var fg = BrushFromRgb(255, 255, 255);
+            var mutedFg = BrushFromRgb(210, 210, 210);
             TxtResult.Foreground = fg;
             TxtResult.CaretBrush = fg;
             TxtResultLayer2.Foreground = fg;
@@ -798,25 +798,25 @@ public partial class TranslationPopupWindow : Window
             TxtLayer1Prefix.Foreground = mutedFg;
             TxtLayer2Prefix.Foreground = mutedFg;
             TxtGlossaryHeader.Foreground = mutedFg;
-            TxtSourcePreview.Foreground = BrushFromRgb(203, 213, 225);
+            TxtSourcePreview.Foreground = BrushFromRgb(230, 230, 230);
             TxtSourcePreview.CaretBrush = fg;
             TxtSourceLangBadge.Foreground = fg;
-            Resources["GlossaryChipBg"] = BrushFromRgb(51, 65, 85);
+            Resources["GlossaryChipBg"] = BrushFromRgb(45, 45, 45);
             Resources["GlossaryChipFg"] = fg;
-            CmbTargetLang.Background = BrushFromRgb(30, 41, 59);
-            CmbTargetLang.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbTargetLang.Background = BrushFromRgb(15, 15, 15);
+            CmbTargetLang.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbTargetLang.Foreground = fg;
-            CmbLayer1TargetLang.Background = BrushFromRgb(30, 41, 59);
-            CmbLayer1TargetLang.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbLayer1TargetLang.Background = BrushFromRgb(15, 15, 15);
+            CmbLayer1TargetLang.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbLayer1TargetLang.Foreground = fg;
-            CmbLayer2TargetLang.Background = BrushFromRgb(30, 41, 59);
-            CmbLayer2TargetLang.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbLayer2TargetLang.Background = BrushFromRgb(15, 15, 15);
+            CmbLayer2TargetLang.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbLayer2TargetLang.Foreground = fg;
-            CmbBilingual.Background = BrushFromRgb(30, 41, 59);
-            CmbBilingual.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbBilingual.Background = BrushFromRgb(15, 15, 15);
+            CmbBilingual.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbBilingual.Foreground = fg;
-            CmbWriteLang.Background = BrushFromRgb(30, 41, 59);
-            CmbWriteLang.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbWriteLang.Background = BrushFromRgb(15, 15, 15);
+            CmbWriteLang.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbWriteLang.Foreground = fg;
             BtnPin.Foreground = fg;
             BtnCopy.Foreground = fg;
@@ -901,7 +901,7 @@ public partial class TranslationPopupWindow : Window
         var writeActiveBg = BrushFromRgb(5, 150, 105);
         var activeFg = System.Windows.Media.Brushes.White;
         var idleBg = System.Windows.Media.Brushes.Transparent;
-        var idleFg = dark ? BrushFromRgb(203, 213, 225) : BrushFromRgb(71, 85, 105);
+        var idleFg = dark ? BrushFromRgb(235, 235, 235) : BrushFromRgb(71, 85, 105);
 
         var buttons = new[] { BtnPriority, BtnGoogle, BtnBing, BtnAI, BtnWrite };
         foreach (var btn in buttons)
@@ -933,10 +933,10 @@ public partial class TranslationPopupWindow : Window
 
             BtnToggleCleanView.Content = _showCleanWriteText ? "So sánh" : "Bản sạch";
             BtnToggleCleanView.Background = _showCleanWriteText
-                ? (dark ? BrushFromRgb(51, 65, 85) : BrushFromRgb(226, 232, 240))
+                ? (dark ? BrushFromRgb(60, 60, 60) : BrushFromRgb(226, 232, 240))
                 : idleBg;
             BtnToggleCleanView.Foreground = _showCleanWriteText
-                ? (dark ? BrushFromRgb(241, 245, 249) : BrushFromRgb(15, 23, 42))
+                ? (dark ? BrushFromRgb(255, 255, 255) : BrushFromRgb(15, 23, 42))
                 : idleFg;
         }
     }

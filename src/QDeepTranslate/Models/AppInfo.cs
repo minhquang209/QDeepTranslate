@@ -13,15 +13,24 @@ public static class AppInfo
 {
     public const string AppName = "QDeepTranslate";
 
-    public const string Author = "Nguyễn Đình Nam · 0349667693 · MEP Engineer";
+    public const string Author = "Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com";
 
-    public const string OriginNote = "Phát triển dựa trên nền tảng bản QTranslate đã hết hạn / ngừng phát triển.";
+    public const string OriginNote = "Phát triển tiếp từ mã nguồn QDeepTranslate (ndnam7693), lấy cảm hứng từ QTranslate.";
 
     // Sau khi tao Repo tren GitHub, dien dang "ten-tai-khoan/ten-repo" (vi du: "namnh/QDeepTranslate")
     public const string DefaultGitHubRepo = "minhquang209/QDeepTranslate";
 
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
+        new ChangelogEntry(
+            "v1.0.5",
+            "2026-12-16",
+            "Nền tối tương phản cao & thông tin tác giả mới",
+            new[]
+            {
+                "Nền tối chuyển sang đen thuần + chữ trắng thuần, viền và chữ phụ sáng hơn; chữ hiển thị sắc nét hơn (Display text mode, ClearType, làm tròn điểm ảnh).",
+                "Cập nhật thông tin tác giả: Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com."
+            }),
         new ChangelogEntry(
             "v1.0.4",
             "2026-12-16",
