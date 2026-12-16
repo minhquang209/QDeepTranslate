@@ -30,6 +30,7 @@ public static class AppInfo
             {
                 "Khi chọn các ô Excel rồi dịch, app tự nhận ra và dịch riêng từng ô; Thay thế / Sao chép dán lại đúng hàng, đúng cột, mỗi ô giữ nguyên ô của nó (ô trống vẫn trống, tối đa 300 ô mỗi lần).",
                 "Bật Song ngữ thì bản gốc + bản dịch nằm chung trong 1 ô (xuống dòng trong ô như Alt+Enter), không tràn sang hàng dưới.",
+                "Vùng chọn có ô gộp (Merge): Thay thế ghi thẳng vào từng ô qua Excel — giữ nguyên ô gộp, viền, font, màu; không ghi đè ô có công thức hay ô chỉ có số.",
                 "Phím Dịch & thay thế (Ctrl+Shift+M) nay áp dụng luôn chế độ Song ngữ Lớp 1 và kiểu sao chép đã chọn.",
                 "Sửa lỗi: danh sách 'ứng dụng loại trừ' (mặc định có EXCEL) chặn cả phím tắt Ctrl+M / Alt+W; nay chỉ tắt icon nổi và Ctrl+C+C đúng như mô tả."
             }),

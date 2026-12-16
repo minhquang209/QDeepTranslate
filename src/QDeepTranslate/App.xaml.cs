@@ -252,7 +252,9 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.ReadCurrentClipboardTextAsync(initialWaitMs: 35);
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: _clipboard.LastCaptureWasSpreadsheet);
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
+        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
     }
 
     private async Task HandleTranslateHotkeyAsync()
@@ -264,7 +266,9 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: _clipboard.LastCaptureWasSpreadsheet);
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
+        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
     }
 
     private async Task HandleRewriteHotkeyAsync()
@@ -285,6 +289,7 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
         bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
+        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
         var s = _settings!.Current;
 
         var res = fromSheet
@@ -292,6 +297,13 @@ public partial class App : Wpf.Application
             : await _orchestrator.TranslateAsync(text);
         if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
         {
+            // Merged cells in the selection: write straight into the cells so merges/format stay intact
+            if (fromSheet && excelSelection is { HasMergedCells: true } && SpreadsheetOutput.HasCells(res) &&
+                ExcelComBridge.WriteCells(excelSelection, (r, c) => SpreadsheetOutput.CellValueAt(res, s.BilingualMode, r, c)) >= 0)
+            {
+                return;
+            }
+
             string output;
             if (fromSheet && SpreadsheetOutput.HasCells(res))
             {

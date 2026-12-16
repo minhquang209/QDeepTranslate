@@ -24,6 +24,23 @@ public sealed class SpreadsheetTests
     }
 
     [Fact]
+    public void CellValueAt_SkipsEmptyAndNumberCells_ForMergedBlocks()
+    {
+        // Merged A1:B1 copies as "Header<TAB>" — only the top-left cell carries text.
+        var res = new TranslationResult
+        {
+            Success = true,
+            TargetLanguage = "vi",
+            SourceCells = new[] { new[] { "Header", "" }, new[] { "125", "Fan" } },
+            TranslatedCells = new[] { new[] { "Tiêu đề", "" }, new[] { "125", "Quạt" } }
+        };
+        Assert.Equal("Header\nTiêu đề", SpreadsheetOutput.CellValueAt(res, "EN/VI", 0, 0));
+        Assert.Null(SpreadsheetOutput.CellValueAt(res, "EN/VI", 0, 1)); // merged part → untouched
+        Assert.Null(SpreadsheetOutput.CellValueAt(res, "EN/VI", 1, 0)); // number → untouched
+        Assert.Equal("Quạt", SpreadsheetOutput.CellValueAt(res, "Off", 1, 1));
+    }
+
+    [Fact]
     public void BuildClipboard_Bilingual_KeepsEachPairInsideItsCell()
     {
         var res = new TranslationResult

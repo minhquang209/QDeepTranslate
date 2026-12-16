@@ -32,6 +32,23 @@ public static class SpreadsheetOutput
             }
     }
 
+    /// <summary>
+    /// Value to write into cell (row, col) of the original selection, or null to leave the cell as it is
+    /// (empty cells, cells without letters such as numbers/dates, cells outside the grid).
+    /// </summary>
+    public static string? CellValueAt(TranslationResult res, string? mode, int row, int col)
+    {
+        if (!HasCells(res)) return null;
+        var src = res.SourceCells!;
+        var tr = res.TranslatedCells!;
+        if (row >= src.Count || col >= src[row].Count) return null;
+        string source = src[row][col];
+        if (string.IsNullOrWhiteSpace(source) || !source.Any(char.IsLetter)) return null;
+        string t = row < tr.Count && col < tr[row].Count ? tr[row][col] : string.Empty;
+        if (string.IsNullOrWhiteSpace(t)) return null;
+        return SpreadsheetText.NormalizeCellLineBreaks(CellValue(source, t, res.TargetLanguage, mode));
+    }
+
     /// <summary>Popup text: one cell after another (blank line between cells when bilingual).</summary>
     public static string BuildDisplay(TranslationResult res, string? mode)
     {

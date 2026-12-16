@@ -39,6 +39,7 @@ public partial class TranslationPopupWindow : Window
     private TranslationResult? _lastLayer1Result;
     private TranslationResult? _lastLayer2Result;
     private bool _isSpreadsheetSource; // source copied from Excel cells → translate & paste back cell by cell
+    private ExcelSelectionRef? _excelSelection; // the Excel cells it came from (used when they include merged cells)
     private bool _isTemporaryWheelZoomed;
     private double _sessionFontSize = ResponsiveTypography.DefaultBaseFontSize;
     private PhysicalPoint _anchorPoint;
@@ -70,9 +71,11 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint,
         string? explicitEngine = null,
         bool focusInput = false,
-        bool fromSpreadsheet = false)
+        bool fromSpreadsheet = false,
+        ExcelSelectionRef? excelSelection = null)
     {
         _isSpreadsheetSource = fromSpreadsheet && !string.IsNullOrWhiteSpace(sourceText);
+        _excelSelection = _isSpreadsheetSource ? excelSelection : null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -143,6 +146,7 @@ public partial class TranslationPopupWindow : Window
         bool focusInput = false)
     {
         _isSpreadsheetSource = false;
+        _excelSelection = null;
         _isWriteMode = true;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _showCleanWriteText = false;
@@ -195,6 +199,7 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint)
     {
         _isSpreadsheetSource = false;
+        _excelSelection = null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -248,6 +253,7 @@ public partial class TranslationPopupWindow : Window
         string engineTag = "AI")
     {
         _isSpreadsheetSource = false;
+        _excelSelection = null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _activeLayer2Cts?.Cancel();
@@ -1372,7 +1378,7 @@ public partial class TranslationPopupWindow : Window
     /// <summary>Right-click on any copy / replace button: choose "liền" or "cách dòng" for that one action.</summary>
     private void AttachCopyLayoutMenus()
     {
-        void Attach(System.Windows.Controls.Button btn, bool replace, Func<string?, string> getText, string glyph)
+        void Attach(System.Windows.Controls.Button btn, bool replace, Func<string?, string> getText, string glyph, Func<string?, Task>? replaceAction = null)
         {
             var menu = new ContextMenu();
             foreach (var (label, layout) in new[]
@@ -1384,7 +1390,7 @@ public partial class TranslationPopupWindow : Window
                 var item = new MenuItem { Header = label };
                 item.Click += async (_, _) =>
                 {
-                    if (replace) await ReplaceWithTextAsync(getText(layout));
+                    if (replace) await (replaceAction != null ? replaceAction(layout) : ReplaceWithTextAsync(getText(layout)));
                     else await CopyTextWithFeedbackAsync(btn, getText(layout), glyph);
                 };
                 menu.Items.Add(item);
@@ -1396,9 +1402,9 @@ public partial class TranslationPopupWindow : Window
         Attach(BtnCopyLayer1, false, l => GetLayer1CopyableText(l), "⧉");
         Attach(BtnCopyLayer2, false, l => GetLayer2CopyableText(l), "⧉");
         Attach(BtnCopyBoth, false, l => GetBothLayersCopyableText(l), "⧉2");
-        Attach(BtnReplace, true, l => GetLayer1CopyableText(l), "⇄");
-        Attach(BtnReplaceLayer1, true, l => GetLayer1CopyableText(l), "⇄");
-        Attach(BtnReplaceLayer2, true, l => GetLayer2CopyableText(l), "⇄");
+        Attach(BtnReplace, true, l => GetLayer1CopyableText(l), "⇄", l => ReplaceLayer1Async(l));
+        Attach(BtnReplaceLayer1, true, l => GetLayer1CopyableText(l), "⇄", l => ReplaceLayer1Async(l));
+        Attach(BtnReplaceLayer2, true, l => GetLayer2CopyableText(l), "⇄", l => ReplaceLayer2Async(l));
     }
 
     private async Task CopyTextWithFeedbackAsync(System.Windows.Controls.Button btn, string text, string restoreGlyph)
@@ -1443,13 +1449,36 @@ public partial class TranslationPopupWindow : Window
         await CopyTextWithFeedbackAsync(BtnCopyBoth, GetBothLayersCopyableText(), "⧉2");
 
     private async void BtnReplace_Click(object sender, RoutedEventArgs e) =>
-        await ReplaceWithTextAsync(GetLayer1CopyableText());
+        await ReplaceLayer1Async();
 
     private async void BtnReplaceLayer1_Click(object sender, RoutedEventArgs e) =>
-        await ReplaceWithTextAsync(GetLayer1CopyableText());
+        await ReplaceLayer1Async();
 
     private async void BtnReplaceLayer2_Click(object sender, RoutedEventArgs e) =>
-        await ReplaceWithTextAsync(GetLayer2CopyableText());
+        await ReplaceLayer2Async();
+
+    private Task ReplaceLayer1Async(string? layout = null) =>
+        Layer1HasCells && TryWriteMergedCells(_lastLayer1Result!, _settings.Current.BilingualMode)
+            ? Task.CompletedTask
+            : ReplaceWithTextAsync(GetLayer1CopyableText(layout));
+
+    private Task ReplaceLayer2Async(string? layout = null) =>
+        Layer2HasCells && TryWriteMergedCells(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
+            ? Task.CompletedTask
+            : ReplaceWithTextAsync(GetLayer2CopyableText(layout));
+
+    /// <summary>
+    /// Excel selection with merged cells: write each translation straight into its cell (top-left of a merged
+    /// block), so merges and formatting are kept. Returns false to fall back to a normal paste.
+    /// </summary>
+    private bool TryWriteMergedCells(TranslationResult res, string? bilingualMode)
+    {
+        if (_excelSelection is not { HasMergedCells: true } sel) return false;
+        int written = ExcelComBridge.WriteCells(sel, (r, c) => SpreadsheetOutput.CellValueAt(res, bilingualMode, r, c));
+        if (written < 0) return false;
+        if (!_isPinned) Hide();
+        return true;
+    }
 
     private void BtnMinimize_Click(object sender, RoutedEventArgs e) => HidePopup();
 
@@ -1746,7 +1775,7 @@ public partial class TranslationPopupWindow : Window
             if (IsSecondLayerActive && key == Key.Enter)
             {
                 e.Handled = true;
-                await ReplaceWithTextAsync(GetLayer2CopyableText());
+                await ReplaceLayer2Async();
                 return;
             }
         }
@@ -1756,7 +1785,7 @@ public partial class TranslationPopupWindow : Window
             if (key == Key.Enter)
             {
                 e.Handled = true;
-                await ReplaceWithTextAsync(GetLayer1CopyableText());
+                await ReplaceLayer1Async();
                 return;
             }
 
