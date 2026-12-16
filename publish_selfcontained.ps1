@@ -12,7 +12,8 @@ dotnet publish (Join-Path $root 'src\QDeepTranslate\QDeepTranslate.csproj') `
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
+    -p:EnableCompressionInSingleFile=false `
+    -p:PublishReadyToRun=true `
     -o $dist
 
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

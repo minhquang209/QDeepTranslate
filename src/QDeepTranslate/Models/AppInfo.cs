@@ -23,6 +23,17 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.1.2",
+            "2026-12-17",
+            "Tối ưu tốc độ, độ mượt và bộ nhớ",
+            new[]
+            {
+                "Cửa sổ dịch vẽ bằng card đồ họa (bỏ nền trong suốt): kéo, giãn, cuộn, zoom mượt hơn và tốn ít CPU hơn; Windows 11 tự vẽ góc bo tròn, viền và bóng đổ.",
+                "Mạng nhanh hơn: mở sẵn kết nối tới các nguồn dịch đang dùng (lúc khởi động và ngay khi bấm phím tắt), nhận dữ liệu nén gzip/brotli, giữ kết nối giữa các lần dịch; Claude chờ tối đa 12 giây rồi mới chuyển nguồn.",
+                "Khởi động nhanh hơn: file .exe biên dịch sẵn (ReadyToRun), không nén nên không phải giải nén mỗi lần mở.",
+                "Nhẹ hơn khi chạy ngầm: 30 giây sau khi đóng hết cửa sổ, app trả lại bộ nhớ không dùng cho Windows."
+            }),
+        new ChangelogEntry(
             "v1.1.1",
             "2026-12-16",
             "Song ngữ thêm Dịch/EN và Dịch/VN",

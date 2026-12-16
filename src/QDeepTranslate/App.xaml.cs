@@ -22,6 +22,7 @@ public partial class App : Wpf.Application
     private SettingsService? _settings;
     private GlossaryService? _glossary;
     private TranslationOrchestrator? _orchestrator;
+    private IdleMemoryTrimmer? _memoryTrimmer;
     private WindowsOcrService? _windowsOcr;
     private ClipboardCaptureService? _clipboard;
     private GlobalHookService? _hooks;
@@ -76,6 +77,7 @@ public partial class App : Wpf.Application
         _settings = new SettingsService();
         _glossary = new GlossaryService(preferredFileName: _settings.Current.GlossaryFileName);
         _orchestrator = new TranslationOrchestrator(_settings, _glossary);
+        _orchestrator.WarmUpConnections();
         _windowsOcr = new WindowsOcrService();
         _clipboard = new ClipboardCaptureService();
 
@@ -86,6 +88,16 @@ public partial class App : Wpf.Application
         _popup.OpenApiSettingsRequested += (_, _) => OpenSettings(initialTab: 1);
         _popup.ExitAppRequested += (_, _) => ExitApplication();
         _popup.PopupHidden += (_, _) => _visionOcrCts?.Cancel();
+
+        // Lighter while waiting in the tray: 30 s after the last window closes, give unused memory back to Windows
+        _memoryTrimmer = new IdleMemoryTrimmer(TimeSpan.FromSeconds(30), () =>
+            Current.Windows.OfType<Window>().All(w => !w.IsVisible));
+        _popup.IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true) _memoryTrimmer.Cancel();
+            else _memoryTrimmer.Schedule();
+        };
+        _memoryTrimmer.Schedule();
 
         _hooks = new GlobalHookService(Dispatcher, _settings.Current);
         _hooks.DoubleTapTriggered += async (_, _) => await HandleDoubleTapAsync();
@@ -249,6 +261,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleFloatingIconClickedAsync(PhysicalPoint anchorPt)
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_clipboard == null || _popup == null) return;
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -257,6 +270,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleDoubleTapAsync()
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_clipboard == null || _popup == null || _floatingIcon == null) return;
         _floatingIcon.HideIcon();
 
@@ -273,6 +287,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleTranslateHotkeyAsync()
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_clipboard == null || _popup == null || _floatingIcon == null) return;
         _floatingIcon.HideIcon();
 
@@ -289,6 +304,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleRewriteHotkeyAsync()
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_clipboard == null || _popup == null || _floatingIcon == null) return;
         _floatingIcon.HideIcon();
 
@@ -299,6 +315,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleReplaceHotkeyAsync()
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_clipboard == null || _orchestrator == null || _floatingIcon == null) return;
         _floatingIcon.HideIcon();
 
@@ -372,6 +389,7 @@ public partial class App : Wpf.Application
 
     private async Task HandleOcrAsync()
     {
+        _orchestrator?.WarmUpConnections(); // open connections while the text is being captured
         if (_ocrActive || _settings == null || _windowsOcr == null || _orchestrator == null || _popup == null)
             return;
 

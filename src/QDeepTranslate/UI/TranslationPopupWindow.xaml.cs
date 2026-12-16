@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using QDeepTranslate.Models;
 using QDeepTranslate.Native;
@@ -58,6 +59,17 @@ public partial class TranslationPopupWindow : Window
     public event EventHandler? OpenApiSettingsRequested;
     public event EventHandler? ExitAppRequested;
     public event EventHandler? PopupHidden;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        DwmWindowStyle.ApplyRoundedCorners(hwnd);
+        if (RootCard.BorderBrush is SolidColorBrush border)
+            DwmWindowStyle.SetBorderColor(hwnd, border.Color);
+        if (DwmWindowStyle.IsWindows11)
+            RootCard.BorderThickness = new Thickness(0); // DWM draws the (rounded) border itself
+    }
 
     public TranslationPopupWindow(
         TranslationOrchestrator orchestrator,
@@ -954,6 +966,10 @@ public partial class TranslationPopupWindow : Window
             BtnSwapLang.Foreground = fg;
         }
 
+        // Opaque window: its background must match the card; Windows 11 draws the border in the theme colour
+        Background = RootCard.Background;
+        if (RootCard.BorderBrush is SolidColorBrush borderBrush)
+            DwmWindowStyle.SetBorderColor(new WindowInteropHelper(this).Handle, borderBrush.Color);
         UpdateCopyLayoutButton();
         bool exitOnClose = string.Equals(_settings.Current.CloseButtonAction, "ExitApp", StringComparison.OrdinalIgnoreCase);
         BtnClose.ToolTip = exitOnClose ? "Thoát hẳn ứng dụng" : "Ẩn về khay hệ thống (Esc)";

@@ -10,6 +10,8 @@ public sealed class TranslationOrchestrator
     private readonly GlossaryService _glossary;
     private readonly Dictionary<string, ITranslationEngine> _engines;
     private readonly AiLlmEngine _aiEngine;
+    private readonly HttpClient _http;
+    private long _lastWarmUpTicks;
 
     private readonly Dictionary<string, TranslationResult> _cache = new();
     private readonly LinkedList<string> _cacheOrder = new();
@@ -21,6 +23,7 @@ public sealed class TranslationOrchestrator
         _settings = settings;
         _glossary = glossary;
         var http = httpClient ?? CreateHttpClient();
+        _http = http;
 
         var google = new GoogleFreeEngine(http);
         var bing = new BingFreeEngine(http);
@@ -431,8 +434,59 @@ public sealed class TranslationOrchestrator
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient();
+        // One shared, tuned connection pool: compressed responses, connections kept open between translations.
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(4),
+            ConnectTimeout = TimeSpan.FromSeconds(6),
+            EnableMultipleHttp2Connections = true
+        };
+        var client = new HttpClient(handler);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) QDeepTranslate/1.0");
         return client;
+    }
+
+    /// <summary>
+    /// Opens the network connections (DNS + TLS handshake) to the translation services in use, in the background,
+    /// so the next translation doesn't pay that setup time. No text or API key is sent. At most once a minute.
+    /// </summary>
+    public void WarmUpConnections()
+    {
+        long now = Environment.TickCount64;
+        long last = Interlocked.Read(ref _lastWarmUpTicks);
+        if (last != 0 && now - last < 60_000) return;
+        Interlocked.Exchange(ref _lastWarmUpTicks, now);
+
+        var s = _settings.Current;
+        var engines = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { s.ActiveEngine };
+        foreach (var e in GetPriorityChain()) engines.Add(e);
+
+        var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "https://translate.googleapis.com/" };
+        if (engines.Contains("Bing")) hosts.Add("https://api-edge.cognitive.microsofttranslator.com/");
+        bool anyAi = engines.Contains("AI") || engines.Contains("Priority");
+        if ((anyAi || engines.Contains("Claude")) && _aiEngine.IsProviderConfigured("Claude")) hosts.Add("https://api.anthropic.com/");
+        if ((anyAi || engines.Contains("Gemini")) && _aiEngine.IsProviderConfigured("Gemini")) hosts.Add("https://generativelanguage.googleapis.com/");
+        if ((anyAi || engines.Contains("OpenAI")) && _aiEngine.IsProviderConfigured("OpenAI") &&
+            Uri.TryCreate(s.OpenAIBaseUrl, UriKind.Absolute, out var openAi))
+            hosts.Add($"{openAi.Scheme}://{openAi.Authority}/");
+
+        foreach (var host in hosts)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    using var req = new HttpRequestMessage(HttpMethod.Head, host);
+                    using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                }
+                catch
+                {
+                    // Warm-up is best effort only
+                }
+            });
+        }
     }
 }

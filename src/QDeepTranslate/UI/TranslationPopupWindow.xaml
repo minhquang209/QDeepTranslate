@@ -8,8 +8,8 @@
         SizeToContent="Height"
         MaxHeight="520"
         WindowStyle="None"
-        AllowsTransparency="True"
-        Background="Transparent"
+        AllowsTransparency="False"
+        Background="#FFFFFF"
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
@@ -20,6 +20,14 @@
         TextOptions.TextRenderingMode="ClearType"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
+    <!-- Opaque window (GPU-rendered); Windows draws the shadow, border and rounded corners (Win11) -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="0"
+                      GlassFrameThickness="0,0,0,1"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <Style x:Key="PillBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -169,14 +177,11 @@
     </Window.Resources>
 
     <Border x:Name="RootCard"
-            Margin="6"
-            CornerRadius="9"
+            Margin="0"
+            CornerRadius="0"
             Background="#FFFFFF"
-            BorderBrush="#CBD5E1"
+            BorderBrush="#6E6E6E"
             BorderThickness="1">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.20" Color="#0F172A"/>
-        </Border.Effect>
 
         <Grid>
             <Grid>

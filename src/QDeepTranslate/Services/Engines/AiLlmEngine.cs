@@ -703,7 +703,8 @@ public sealed class AiLlmEngine : ITranslationEngine
             }
         };
 
-        return await ExecuteClaudeAsync(key, BuildBody, request.TargetLanguage, request.GlossaryMatches, TimeSpan.FromSeconds(20), ct);
+        // 12 s like the other AI providers, so the priority chain moves on quickly when Claude is slow
+        return await ExecuteClaudeAsync(key, BuildBody, request.TargetLanguage, request.GlossaryMatches, TimeSpan.FromSeconds(12), ct);
     }
 
     private async Task<TranslationResult> CallClaudeVisionAsync(

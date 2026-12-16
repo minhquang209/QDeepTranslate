@@ -25,9 +25,6 @@
             MouseEnter="BadgeBorder_MouseEnter"
             MouseLeave="BadgeBorder_MouseLeave"
             MouseLeftButtonDown="BadgeBorder_MouseLeftButtonDown">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="6" ShadowDepth="1.5" Opacity="0.22" Color="#0F172A"/>
-        </Border.Effect>
         <Grid>
             <Path Data="M12,2A10,10 0 1,0 12,22A10,10 0 1,0 12,2M12,4.5A7.5,7.5 0 1,1 12,19.5A7.5,7.5 0 1,1 12,4.5M14.5,14.5L18.5,18.5"
                   Stroke="#2563EB"
