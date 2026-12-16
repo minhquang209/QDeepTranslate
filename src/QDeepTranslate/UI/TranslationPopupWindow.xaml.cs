@@ -1458,22 +1458,23 @@ public partial class TranslationPopupWindow : Window
         await ReplaceLayer2Async();
 
     private Task ReplaceLayer1Async(string? layout = null) =>
-        Layer1HasCells && TryWriteMergedCells(_lastLayer1Result!, _settings.Current.BilingualMode)
+        Layer1HasCells && TryWriteExcelCells(_lastLayer1Result!, _settings.Current.BilingualMode)
             ? Task.CompletedTask
             : ReplaceWithTextAsync(GetLayer1CopyableText(layout));
 
     private Task ReplaceLayer2Async(string? layout = null) =>
-        Layer2HasCells && TryWriteMergedCells(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
+        Layer2HasCells && TryWriteExcelCells(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
             ? Task.CompletedTask
             : ReplaceWithTextAsync(GetLayer2CopyableText(layout));
 
     /// <summary>
-    /// Excel selection with merged cells: write each translation straight into its cell (top-left of a merged
-    /// block), so merges and formatting are kept. Returns false to fall back to a normal paste.
+    /// Excel: write each translation straight into its own cell (top-left of a merged block), so bilingual
+    /// text stays inside ONE cell and merges/formatting are kept. Returns false to fall back to a normal paste.
     /// </summary>
-    private bool TryWriteMergedCells(TranslationResult res, string? bilingualMode)
+    private bool TryWriteExcelCells(TranslationResult res, string? bilingualMode)
     {
-        if (_excelSelection is not { HasMergedCells: true } sel) return false;
+        if (_excelSelection is not { } sel || res.SourceCells == null) return false;
+        if (!ExcelComBridge.MatchesGrid(sel, res.SourceCells)) return false;
         int written = ExcelComBridge.WriteCells(sel, (r, c) => SpreadsheetOutput.CellValueAt(res, bilingualMode, r, c));
         if (written < 0) return false;
         if (!_isPinned) Hide();

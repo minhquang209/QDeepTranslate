@@ -23,6 +23,16 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.0.9",
+            "2026-12-16",
+            "Excel: song ngữ luôn nằm trong 1 ô + Hoàn tác",
+            new[]
+            {
+                "Thay thế trong Excel nay luôn ghi thẳng vào từng ô (không qua clipboard) nên bản gốc + bản dịch chắc chắn nằm chung 1 ô, không nhảy thành 2 hàng; nhận diện Excel cả khi clipboard không báo là ô bảng tính.",
+                "Thêm 'Hoàn tác thay thế Excel gần nhất' ở menu khay hệ thống (Excel không cho Ctrl+Z với thay đổi ghi trực tiếp).",
+                "Vùng chọn có hàng bị lọc/ẩn (số hàng copy khác vùng chọn) thì tự quay về cách dán thường để không ghi lệch ô."
+            }),
+        new ChangelogEntry(
             "v1.0.8",
             "2026-12-16",
             "Dịch Excel theo từng ô — song ngữ nằm gọn trong 1 ô",

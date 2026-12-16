@@ -194,6 +194,16 @@ public partial class App : Wpf.Application
             _settings.Save(_settings.Current);
         };
 
+        var undoExcelItem = new Forms.ToolStripMenuItem("Hoàn tác thay thế Excel gần nhất") { Enabled = false };
+        undoExcelItem.Click += (_, _) =>
+        {
+            int n = ExcelComBridge.UndoLastWrite();
+            _trayIcon?.ShowBalloonTip(2500, "QDeepTranslate",
+                n > 0 ? $"Đã khôi phục {n} ô Excel về nội dung trước khi thay thế." : "Không hoàn tác được (Excel đã đóng hoặc ô đã thay đổi).",
+                n > 0 ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
+        };
+        menu.Opening += (_, _) => undoExcelItem.Enabled = ExcelComBridge.CanUndo;
+
         var settingsItem = new Forms.ToolStripMenuItem("Cài đặt...");
         settingsItem.Click += (_, _) => OpenSettings();
 
@@ -209,6 +219,8 @@ public partial class App : Wpf.Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_mouseIconToggleItem);
         menu.Items.Add(_secondLayerToggleItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(undoExcelItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(settingsItem);
         menu.Items.Add(aboutItem);
@@ -252,8 +264,9 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.ReadCurrentClipboardTextAsync(initialWaitMs: 35);
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
-        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
+        // Excel in front: remember the exact cells so the result can be written back cell by cell
+        var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
         await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
     }
 
@@ -266,8 +279,9 @@ public partial class App : Wpf.Application
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
-        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
+        // Excel in front: remember the exact cells so the result can be written back cell by cell
+        var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
         await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
     }
 
@@ -288,8 +302,8 @@ public partial class App : Wpf.Application
 
         string? text = await _clipboard.CaptureSelectionAsync();
         if (string.IsNullOrWhiteSpace(text)) return;
-        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet;
-        var excelSelection = fromSheet ? ExcelComBridge.CaptureSelection() : null;
+        var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
+        bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
         var s = _settings!.Current;
 
         var res = fromSheet
@@ -297,8 +311,9 @@ public partial class App : Wpf.Application
             : await _orchestrator.TranslateAsync(text);
         if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
         {
-            // Merged cells in the selection: write straight into the cells so merges/format stay intact
-            if (fromSheet && excelSelection is { HasMergedCells: true } && SpreadsheetOutput.HasCells(res) &&
+            // Excel: write straight into each cell — bilingual text stays inside ONE cell, merges/format kept
+            if (fromSheet && excelSelection != null && SpreadsheetOutput.HasCells(res) &&
+                ExcelComBridge.MatchesGrid(excelSelection, res.SourceCells!) &&
                 ExcelComBridge.WriteCells(excelSelection, (r, c) => SpreadsheetOutput.CellValueAt(res, s.BilingualMode, r, c)) >= 0)
             {
                 return;

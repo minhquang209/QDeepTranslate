@@ -26,12 +26,19 @@ public sealed class ExcelSelectionRef
 
 /// <summary>
 /// Talks to the running Excel (late-bound COM) so translations can be written straight into cells.
-/// Used when the selection contains merged cells: writing each value into the top-left cell of its
-/// merged area keeps merges, borders, fonts and formulas intact (a clipboard paste would not).
-/// Every call is best effort: on any problem it returns null / false and the caller falls back to the clipboard.
+/// Writing each value into its cell (top-left cell of a merged area) keeps multi-line / bilingual text inside
+/// ONE cell and leaves merges, borders, fonts and formulas intact — a clipboard paste can't guarantee that.
+/// Excel's own Ctrl+Z can't undo COM writes, so the previous values are kept for <see cref="UndoLastWrite"/>.
+/// Every call is best effort: on any problem it returns null / -1 and the caller falls back to the clipboard.
 /// </summary>
 public static class ExcelComBridge
 {
+    private sealed record UndoEntry(object Cell, object? OldValue, object? OldWrap, bool WrapChanged, object WrapTarget);
+    private static List<UndoEntry>? _lastUndo;
+
+    /// <summary>True when the last write into Excel can still be undone with <see cref="UndoLastWrite"/>.</summary>
+    public static bool CanUndo => _lastUndo is { Count: > 0 };
+
     [DllImport("ole32.dll", CharSet = CharSet.Unicode)]
     private static extern int CLSIDFromProgID(string lpszProgID, out Guid pclsid);
 
@@ -123,6 +130,7 @@ public static class ExcelComBridge
     {
         dynamic? app = null;
         bool screenUpdatingOff = false;
+        var undo = new List<UndoEntry>();
         try
         {
             dynamic range = selection.Range;
@@ -147,25 +155,34 @@ public static class ExcelComBridge
                             continue; // only the top-left cell of a merged block holds the value
                     }
 
+                    object? oldValue = cell.Value2;
+                    dynamic target = (bool)cell.MergeCells ? cell.MergeArea : cell;
+                    object? oldWrap = null;
+                    bool wrapChanged = false;
+
                     cell.Value2 = value;
                     if (value.Contains('\n'))
                     {
                         // Show the in-cell line break (like Alt+Enter) — on the whole merged block if merged
                         try
                         {
-                            dynamic target = (bool)cell.MergeCells ? cell.MergeArea : cell;
-                            if (!(target.WrapText is bool wrap && wrap)) target.WrapText = true;
+                            oldWrap = target.WrapText;
+                            if (!(oldWrap is bool wrap && wrap)) { target.WrapText = true; wrapChanged = true; }
                         }
                         catch { }
                     }
+                    undo.Add(new UndoEntry((object)cell, oldValue, oldWrap, wrapChanged, (object)target));
                     written++;
                 }
             }
+            if (undo.Count > 0) _lastUndo = undo;
             return written;
         }
         catch
         {
-            return -1;
+            // Partial write: still remember what was changed so it can be undone
+            if (undo.Count > 0) _lastUndo = undo;
+            return undo.Count > 0 ? undo.Count : -1;
         }
         finally
         {
@@ -175,4 +192,37 @@ public static class ExcelComBridge
             }
         }
     }
+
+    /// <summary>Puts back the values (and wrap setting) from before the last write. Returns cells restored, or -1.</summary>
+    public static int UndoLastWrite()
+    {
+        var undo = _lastUndo;
+        if (undo == null || undo.Count == 0) return 0;
+        try
+        {
+            int restored = 0;
+            for (int i = undo.Count - 1; i >= 0; i--)
+            {
+                var u = undo[i];
+                dynamic cell = u.Cell;
+                cell.Value2 = u.OldValue;
+                if (u.WrapChanged)
+                {
+                    try { dynamic t = u.WrapTarget; t.WrapText = u.OldWrap; } catch { }
+                }
+                restored++;
+            }
+            _lastUndo = null;
+            return restored;
+        }
+        catch
+        {
+            _lastUndo = null;
+            return -1;
+        }
+    }
+
+    /// <summary>True when the captured Excel block has the same shape as the copied text grid (no filtered/hidden rows lost).</summary>
+    public static bool MatchesGrid(ExcelSelectionRef selection, IReadOnlyList<IReadOnlyList<string>> grid) =>
+        grid.Count == selection.Rows && grid.Count > 0 && grid.Max(r => r.Count) == selection.Columns;
 }
