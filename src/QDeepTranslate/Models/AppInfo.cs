@@ -23,6 +23,15 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.0.7",
+            "2026-12-16",
+            "Ghim cửa sổ giữ nguyên vị trí khi dịch đoạn mới",
+            new[]
+            {
+                "Khi bấm Ghim (📌 / Alt+P), cửa sổ dịch đứng yên đúng chỗ và giữ nguyên độ rộng; bôi đen đoạn khác rồi bấm phím tắt dịch (vd Ctrl+Q) thì chỉ nội dung được cập nhật, không nhảy theo con trỏ và không cướp focus khỏi tài liệu đang đọc.",
+                "Khi đang ghim vẫn hiện icon dịch nhanh lúc bôi đen; cửa sổ tự giới hạn chiều cao để không tràn khỏi màn hình. Bỏ ghim thì mọi thứ trở lại như cũ."
+            }),
+        new ChangelogEntry(
             "v1.0.6",
             "2026-12-16",
             "Ưu tiên 5, nền sáng tương phản cao, Lớp 2 theo lựa chọn & Song ngữ riêng từng lớp",

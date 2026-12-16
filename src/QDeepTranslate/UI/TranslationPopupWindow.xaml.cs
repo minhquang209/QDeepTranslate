@@ -70,7 +70,7 @@ public partial class TranslationPopupWindow : Window
         bool focusInput = false)
     {
         _isWriteMode = false;
-        _userDraggedWindow = false;
+        _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
         _manualLayer2LangOverride = false;
         _anchorPoint = anchorPoint;
@@ -118,6 +118,7 @@ public partial class TranslationPopupWindow : Window
             TxtResult.Text = "Nhập văn bản vào ô trên rồi nhấn Enter để dịch...";
             TxtResultLayer2.Text = string.Empty;
             RenderResultBody();
+            if (_isPinned) Activate(); // typing needs keyboard focus
             TxtSourcePreview.Focus();
             return;
         }
@@ -126,6 +127,7 @@ public partial class TranslationPopupWindow : Window
 
         if (focusInput)
         {
+            if (_isPinned) Activate(); // typing needs keyboard focus
             TxtSourcePreview.Focus();
             TxtSourcePreview.SelectAll();
         }
@@ -137,7 +139,7 @@ public partial class TranslationPopupWindow : Window
         bool focusInput = false)
     {
         _isWriteMode = true;
-        _userDraggedWindow = false;
+        _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _showCleanWriteText = false;
         _activeLayer2Cts?.Cancel();
         _currentEngine = "Write";
@@ -167,6 +169,7 @@ public partial class TranslationPopupWindow : Window
             _lastResultSuccess = false;
             TxtResult.Text = "Nhập hoặc dán câu nháp vào ô trên rồi nhấn Enter để viết lại chuẩn xác...";
             RenderResultBody();
+            if (_isPinned) Activate(); // typing needs keyboard focus
             TxtSourcePreview.Focus();
             return;
         }
@@ -175,6 +178,7 @@ public partial class TranslationPopupWindow : Window
 
         if (focusInput)
         {
+            if (_isPinned) Activate(); // typing needs keyboard focus
             TxtSourcePreview.Focus();
             TxtSourcePreview.SelectAll();
         }
@@ -186,7 +190,7 @@ public partial class TranslationPopupWindow : Window
         PhysicalPoint anchorPoint)
     {
         _isWriteMode = false;
-        _userDraggedWindow = false;
+        _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
         _manualLayer2LangOverride = false;
         _anchorPoint = anchorPoint;
@@ -238,7 +242,7 @@ public partial class TranslationPopupWindow : Window
         string engineTag = "AI")
     {
         _isWriteMode = false;
-        _userDraggedWindow = false;
+        _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _activeLayer2Cts?.Cancel();
         _anchorPoint = anchorPoint;
         _currentSourceText = sourceLabel;
@@ -351,6 +355,8 @@ public partial class TranslationPopupWindow : Window
 
     private void ResetPopupDimensionsForNewContent()
     {
+        bool keepPinnedWidth = _isPinned && IsVisible;
+        double pinnedWidth = Width;
         _manuallyResizedHeight = false;
         _manuallyResizedWidth = false;
         _manuallyResizedSplitter = false;
@@ -361,6 +367,12 @@ public partial class TranslationPopupWindow : Window
         SourceRow.Height = GridLength.Auto;
         ResultRow.Height = new GridLength(1, GridUnitType.Star);
         Width = Math.Clamp(_settings.Current.PopupWidth, 350, 900);
+        if (keepPinnedWidth && !double.IsNaN(pinnedWidth))
+        {
+            // Pinned: keep the same width too, so the window looks exactly the same — only the text changes.
+            Width = pinnedWidth;
+            _manuallyResizedWidth = true;
+        }
         ApplyAutoBoundsForCurrentContent(sourceLength: _currentSourceText.Length, resultLength: 0);
         ApplyResponsiveTypography();
     }
@@ -396,6 +408,7 @@ public partial class TranslationPopupWindow : Window
 
     private void ShowAtAnchor()
     {
+        bool keepPinnedPosition = _isPinned && IsVisible;
         int combinedResultLen = _lastCleanResultText.Length + (IsSecondLayerActive ? _lastCleanLayer2Text.Length : 0);
         ApplyAutoBoundsForCurrentContent(_currentSourceText.Length, combinedResultLen);
 
@@ -407,6 +420,14 @@ public partial class TranslationPopupWindow : Window
         }
 
         UpdateLayout();
+
+        if (keepPinnedPosition)
+        {
+            // Pinned: stay in place, only refresh the content; don't steal focus from the document being read.
+            FitPinnedWindowOnScreen();
+            return;
+        }
+
         MonitorDpiHelper.PositionWindowAtPhysicalPoint(
             this,
             _anchorPoint.X,
@@ -621,6 +642,11 @@ public partial class TranslationPopupWindow : Window
     private void RepositionAfterContentUpdate()
     {
         UpdateLayout();
+        if (_isPinned)
+        {
+            FitPinnedWindowOnScreen();
+            return;
+        }
         if (_userDraggedWindow) return;
         MonitorDpiHelper.PositionWindowAtPhysicalPoint(
             this,
@@ -1221,11 +1247,43 @@ public partial class TranslationPopupWindow : Window
         await ExecuteTranslationAsync();
     }
 
-    private void BtnPin_Click(object sender, RoutedEventArgs e)
+    public bool IsPinned => _isPinned;
+
+    private void BtnPin_Click(object sender, RoutedEventArgs e) => TogglePin();
+
+    private void TogglePin()
     {
         _isPinned = !_isPinned;
+        if (_isPinned)
+            _userDraggedWindow = true; // freeze the current position while pinned
         BtnPin.Opacity = _isPinned ? 1.0 : 0.45;
         BtnPin.Background = _isPinned ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(40, 37, 99, 235)) : System.Windows.Media.Brushes.Transparent;
+        BtnPin.ToolTip = _isPinned
+            ? "Đang ghim: cửa sổ giữ nguyên vị trí, dịch đoạn mới vẫn hiện tại đây. Bấm để bỏ ghim (Alt+P)"
+            : "Ghim cửa sổ (Alt+P)";
+    }
+
+    /// <summary>
+    /// While pinned the window never moves; if new content would make it run past the bottom of the
+    /// screen, cap its height instead (the text area scrolls).
+    /// </summary>
+    private void FitPinnedWindowOnScreen()
+    {
+        try
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            var workArea = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+            double scaleY = VisualTreeHelper.GetDpi(this).DpiScaleY;
+            if (scaleY <= 0) scaleY = 1.0;
+            double available = workArea.Bottom / scaleY - Top - 6;
+            if (available >= MinHeight && (double.IsInfinity(MaxHeight) || double.IsNaN(MaxHeight) || MaxHeight > available))
+                MaxHeight = available;
+        }
+        catch
+        {
+            // Best effort only; never break translation display because of a screen query.
+        }
     }
 
     private string GetLayer1CopyableText() =>

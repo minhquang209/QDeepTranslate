@@ -228,7 +228,8 @@ public partial class App : Wpf.Application
     private void HandleMouseSelected(PhysicalPoint pt)
     {
         if (_ocrActive || _settings == null || _floatingIcon == null) return;
-        if (_popup != null && _popup.IsVisible) return;
+        // A pinned popup stays open on purpose, so still offer the quick-translate icon for new selections.
+        if (_popup != null && _popup.IsVisible && !_popup.IsPinned) return;
 
         bool dark = string.Equals(_settings.Current.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
         _floatingIcon.ShowNearPoint(pt, _settings.Current.MouseIconAutoHideMs, dark);
