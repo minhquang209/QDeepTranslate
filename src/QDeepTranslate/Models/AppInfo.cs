@@ -15,7 +15,7 @@ public static class AppInfo
 
     public const string Author = "Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com";
 
-    public const string OriginNote = "Phát triển tiếp từ mã nguồn QDeepTranslate (ndnam7693), lấy cảm hứng từ QTranslate.";
+    public const string OriginNote = "Lấy cảm hứng từ QTranslate.";
 
     // Sau khi tao Repo tren GitHub, dien dang "ten-tai-khoan/ten-repo" (vi du: "namnh/QDeepTranslate")
     public const string DefaultGitHubRepo = "minhquang209/QDeepTranslate";

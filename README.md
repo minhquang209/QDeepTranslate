@@ -37,5 +37,3 @@ powershell -ExecutionPolicy Bypass -File .\publish_selfcontained.ps1
 ## Tác giả
 
 Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com
-
-Phát triển tiếp từ mã nguồn [QDeepTranslate](https://github.com/ndnam7693/QDeepTranslate) của ndnam7693.

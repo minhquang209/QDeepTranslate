@@ -612,7 +612,7 @@
                             <StackPanel>
                                 <TextBlock x:Name="TxtAboutTitle" Text="QDeepTranslate" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock x:Name="TxtAboutAuthor" Text="Tác giả: Nguyễn Minh Quang · 0972732750 · quang.nm200989@gmail.com" FontSize="11.5" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0"/>
-                                <TextBlock x:Name="TxtAboutOrigin" Text="Phát triển tiếp từ mã nguồn QDeepTranslate (ndnam7693), lấy cảm hứng từ QTranslate." FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="TxtAboutOrigin" Text="Lấy cảm hứng từ QTranslate." FontSize="11" FontStyle="Italic" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>
