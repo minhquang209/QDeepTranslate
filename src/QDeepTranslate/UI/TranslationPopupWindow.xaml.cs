@@ -1630,6 +1630,10 @@ public partial class TranslationPopupWindow : Window
             return;
         }
 
+        // Pinned: the plain wheel only scrolls the text; zooming needs Ctrl + wheel (handled above).
+        if (_isPinned)
+            return;
+
         if (!_settings.Current.EnableWheelZoomOnPopup || Keyboard.Modifiers != ModifierKeys.None)
             return;
 

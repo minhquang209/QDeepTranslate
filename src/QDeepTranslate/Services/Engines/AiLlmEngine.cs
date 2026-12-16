@@ -874,6 +874,8 @@ public sealed class AiLlmEngine : ITranslationEngine
             "en" => "English",
             "ja" => "Japanese",
             "zh" => "Simplified Chinese",
+            "nl" => "Dutch",
+            "km" => "Khmer (Cambodian)",
             _ => targetLang
         };
 
@@ -912,6 +914,9 @@ public sealed class AiLlmEngine : ITranslationEngine
                 "vi" => "Vietnamese",
                 "en" => "English",
                 "ja" => "Japanese",
+                "zh" => "Simplified Chinese",
+                "nl" => "Dutch",
+                "km" => "Khmer (Cambodian)",
                 _ => targetLangOverride
             };
             sb.Append($"You are an expert editor and technical writer (like DeepL Write). Rewrite and polish the user's draft into clean, natural {explicitLang}. ");
@@ -931,6 +936,8 @@ public sealed class AiLlmEngine : ITranslationEngine
                 "en" => "English",
                 "ja" => "Japanese",
                 "zh" => "Chinese",
+                "nl" => "Dutch",
+                "km" => "Khmer",
                 _ => "the exact same language as the input"
             };
             sb.Append($"You are an expert editor and technical writer (like DeepL Write). Polish and rewrite the user's text in {langHint}. Do NOT translate it into English or any other language. ");
@@ -958,7 +965,7 @@ public sealed class AiLlmEngine : ITranslationEngine
     {
         string normalizedTarget = string.IsNullOrWhiteSpace(targetLang) ? "vi" : targetLang.Trim().ToLowerInvariant();
         var sb = new StringBuilder();
-        sb.Append("Read ALL text visible in this image accurately (supporting Vietnamese diacritics, English, Japanese, Chinese, mixed-language UI/documents, and rotated CAD labels). ");
+        sb.Append("Read ALL text visible in this image accurately (supporting Vietnamese diacritics, English, Japanese, Chinese, Dutch, Khmer, mixed-language UI/documents, and rotated CAD labels). ");
         sb.Append("Then translate the extracted text:\n");
 
         if (normalizedTarget == "en")
@@ -972,6 +979,14 @@ public sealed class AiLlmEngine : ITranslationEngine
         else if (normalizedTarget == "zh")
         {
             sb.Append("- Translate the extracted text cleanly and accurately into Simplified Chinese (preserving technical units, numbers, and equipment tags).\n");
+        }
+        else if (normalizedTarget == "nl")
+        {
+            sb.Append("- Translate the extracted text cleanly and accurately into Dutch (preserving technical units, numbers, and equipment tags).\n");
+        }
+        else if (normalizedTarget == "km")
+        {
+            sb.Append("- Translate the extracted text cleanly and accurately into Khmer (Cambodian) (preserving technical units, numbers, and equipment tags).\n");
         }
         else
         {

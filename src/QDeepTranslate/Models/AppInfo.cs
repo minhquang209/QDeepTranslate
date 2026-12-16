@@ -23,6 +23,15 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.1.0",
+            "2026-12-16",
+            "Thêm tiếng Hà Lan & tiếng Khmer; lăn chuột khi ghim chỉ để cuộn",
+            new[]
+            {
+                "Thêm 2 ngôn ngữ: NL (tiếng Hà Lan) và KM (tiếng Khmer - Campuchia) vào mọi danh sách ngôn ngữ (Lớp 1, Lớp 2, Viết lại, Cài đặt); tự nhận diện chữ Khmer và câu tiếng Hà Lan; Google, Bing và AI đều hỗ trợ.",
+                "Khi đang ghim cửa sổ: lăn chuột chỉ cuộn nội dung, muốn phóng to / thu nhỏ chữ thì giữ Ctrl + lăn chuột."
+            }),
+        new ChangelogEntry(
             "v1.0.9",
             "2026-12-16",
             "Excel: song ngữ luôn nằm trong 1 ô + Hoàn tác",

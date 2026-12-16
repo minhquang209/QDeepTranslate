@@ -261,6 +261,8 @@
                             <ComboBoxItem Content="EN" Tag="en"/>
                             <ComboBoxItem Content="JA" Tag="ja"/>
                             <ComboBoxItem Content="ZH" Tag="zh"/>
+                            <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                            <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                         </ComboBox>
                     </StackPanel>
                 </DockPanel>
@@ -305,6 +307,8 @@
                             <ComboBoxItem Content="EN" Tag="en"/>
                             <ComboBoxItem Content="VI" Tag="vi"/>
                             <ComboBoxItem Content="JA" Tag="ja"/>
+                            <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                            <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                         </ComboBox>
                     </StackPanel>
                 </DockPanel>
@@ -403,6 +407,8 @@
                             <ComboBoxItem Content="EN" Tag="en"/>
                             <ComboBoxItem Content="JA" Tag="ja"/>
                             <ComboBoxItem Content="ZH" Tag="zh"/>
+                            <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                            <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -549,6 +555,8 @@
                             <ComboBoxItem Content="EN" Tag="en"/>
                             <ComboBoxItem Content="JA" Tag="ja"/>
                             <ComboBoxItem Content="ZH" Tag="zh"/>
+                            <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                            <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                         </ComboBox>
                         <TextBlock Text="Song ngữ" FontSize="10.5" VerticalAlignment="Center" Margin="8,0,3,0"/>
                         <ComboBox x:Name="CmbBilingualLayer2"

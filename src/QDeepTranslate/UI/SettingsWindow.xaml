@@ -549,6 +549,8 @@
                                         <ComboBoxItem Content="EN" Tag="en"/>
                                         <ComboBoxItem Content="JA" Tag="ja"/>
                                         <ComboBoxItem Content="ZH" Tag="zh"/>
+                                        <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                                        <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                                     </ComboBox>
                                     <TextBlock x:Name="TxtSecondaryLangLabel" Text="Khi nguồn là VI →" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,5,0"/>
                                     <ComboBox x:Name="CmbSecondaryLang" Width="62" Height="24" SelectionChanged="LangRoutingControl_Changed">
@@ -556,6 +558,8 @@
                                         <ComboBoxItem Content="VI" Tag="vi"/>
                                         <ComboBoxItem Content="JA" Tag="ja"/>
                                         <ComboBoxItem Content="ZH" Tag="zh"/>
+                                        <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                                        <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                                     </ComboBox>
                                 </StackPanel>
 
@@ -584,6 +588,8 @@
                                         <ComboBoxItem Content="EN" Tag="en"/>
                                         <ComboBoxItem Content="VI" Tag="vi"/>
                                         <ComboBoxItem Content="ZH" Tag="zh"/>
+                                        <ComboBoxItem Content="NL" Tag="nl" ToolTip="Tiếng Hà Lan"/>
+                                        <ComboBoxItem Content="KM" Tag="km" ToolTip="Tiếng Khmer (Campuchia)"/>
                                     </ComboBox>
                                     <CheckBox x:Name="ChkLayer2AutoSwap" Content="Tự đảo nếu trùng nguồn hoặc Lớp 1" FontSize="11" VerticalAlignment="Center"
                                               Checked="ChkLayer2AutoSwap_Changed" Unchecked="ChkLayer2AutoSwap_Changed"/>

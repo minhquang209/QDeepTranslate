@@ -15,6 +15,8 @@ public sealed class LanguageDetectorTests
     [InlineData("空調機の給気風量を確認してください", "ja", "vi")]
     [InlineData("中央空调系统风量平衡", "zh", "vi")]
     [InlineData("12345 - 67890", "auto", "vi")]
+    [InlineData("De cleanroom moet een O2-detectie hebben om het risico van verstikking te beperken.", "nl", "vi")]
+    [InlineData("ប្រព័ន្ធម៉ាស៊ីនត្រជាក់កណ្តាល", "km", "vi")]
     public void DetectsAndResolvesTargetLanguageCorrectly(string input, string expectedDetected, string expectedTarget)
     {
         var detected = LanguageDetector.Detect(input);

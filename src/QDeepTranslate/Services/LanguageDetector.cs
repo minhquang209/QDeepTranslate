@@ -36,6 +36,36 @@ public static class LanguageDetector
         "match", "form", "good", "verify", "capacity", "supply", "temperature", "pressure", "cleanroom"
     };
 
+    // Words that are typical for Dutch and (almost) never used in English or Vietnamese
+    private static readonly HashSet<string> DutchCueWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "het", "een", "van", "niet", "zijn", "wordt", "worden", "moet", "moeten", "geen", "ook", "maar", "naar",
+        "bij", "voor", "deze", "dit", "dat", "wij", "jullie", "heeft", "hebben", "kunnen", "zal", "zullen", "onze",
+        "uw", "wel", "nog", "alle", "waar", "wanneer", "omdat", "volgens", "tussen", "tijdens", "altijd", "alleen",
+        "eigen", "gebruik", "installatie", "ruimte", "systeem", "gebouw", "graag", "bedankt", "groet", "groeten",
+        "zijn", "worden", "ik", "je", "jij", "u", "hij", "zij", "ze", "er", "om", "te", "uit", "naar", "tot", "één", "nodig", "zoals", "volgende", "aanwezig"
+    };
+
+    private static readonly HashSet<string> DutchStrongWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "het", "een", "van", "niet", "zijn", "wordt", "worden", "moet", "moeten", "geen", "heeft", "hebben",
+        "kunnen", "zullen", "jullie", "omdat", "volgens", "tussen", "tijdens", "altijd", "graag", "bedankt",
+        "één", "nodig", "zoals", "volgende", "aanwezig"
+    };
+
+    /// <summary>True when Latin text reads as Dutch rather than English.</summary>
+    private static bool LooksDutch(string text)
+    {
+        int dutch = 0, strong = 0, english = 0;
+        foreach (var token in ExtractLetterTokens(text))
+        {
+            if (DutchCueWords.Contains(token)) dutch++;
+            if (DutchStrongWords.Contains(token)) strong++;
+            if (EnglishCueWords.Contains(token)) english++;
+        }
+        return strong >= 1 && dutch >= 2 && dutch > english;
+    }
+
     private static readonly HashSet<string> VietnameseUnaccentedWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "anh", "ban", "bao", "can", "cao", "cho", "chua", "con", "co", "cua", "da", "de", "do", "du",
@@ -56,9 +86,16 @@ public static class LanguageDetector
         int kanaCount = 0;
         int cjkCount = 0;
         int latinCount = 0;
+        int khmerCount = 0;
 
         foreach (char ch in text)
         {
+            if ((ch >= '\u1780' && ch <= '\u17FF') || (ch >= '\u19E0' && ch <= '\u19FF'))
+            {
+                khmerCount++;
+                continue;
+            }
+
             if (StrictViSet.Contains(ch))
             {
                 strictViChars++;
@@ -82,6 +119,12 @@ public static class LanguageDetector
             }
         }
 
+        if (khmerCount > 0 && khmerCount >= latinCount)
+        {
+            bool hasLatinMix = latinCount >= 12;
+            return new LanguageProfile("km", hasLatinMix, false, hasLatinMix);
+        }
+
         if (kanaCount > 0)
         {
             bool hasLatinMix = latinCount >= 12;
@@ -95,9 +138,16 @@ public static class LanguageDetector
         }
 
         if (allViChars == 0)
-            return latinCount > 0
-                ? new LanguageProfile("en", false, false, true)
-                : new LanguageProfile("auto", false, false, false);
+        {
+            if (latinCount == 0) return new LanguageProfile("auto", false, false, false);
+            return LooksDutch(text)
+                ? new LanguageProfile("nl", false, false, true)
+                : new LanguageProfile("en", false, false, true);
+        }
+
+        // Dutch with accents (één, café...) must not be mistaken for Vietnamese
+        if (strictViChars == 0 && LooksDutch(text))
+            return new LanguageProfile("nl", false, false, true);
 
         // Word-level analysis to distinguish pure Vietnamese (+ acronyms) from mixed VI+EN prose
         int viWords = 0;
@@ -141,7 +191,7 @@ public static class LanguageDetector
     }
 
     /// <summary>
-    /// Fast deterministic language detection ("vi", "ja", "zh", "en", or "auto").
+    /// Fast deterministic language detection ("vi", "ja", "zh", "km", "nl", "en", or "auto").
     /// </summary>
     public static string Detect(string? text) => DetectDetailed(text).DominantLanguage;
 
