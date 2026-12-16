@@ -76,12 +76,19 @@ public partial class SettingsWindow : Window
 
         SelectComboByTag(CmbActiveEngine, s.ActiveEngine);
         SelectComboByTag(CmbAiProvider, s.AiProvider);
+        var prio = s.EnginePriority ?? new List<string>();
+        var prioCombos = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4 };
+        for (int i = 0; i < prioCombos.Length; i++)
+            SelectComboByTag(prioCombos[i], i < prio.Count ? prio[i] ?? string.Empty : string.Empty);
+        SelectComboByTag(CmbBilingualDefault, BilingualFormatter.Normalize(s.BilingualMode));
 
         PwdGemini.Password = _settings.GetGeminiApiKey();
         TxtGeminiModel.Text = s.GeminiModel;
         PwdOpenAi.Password = _settings.GetOpenAIApiKey();
         TxtOpenAiBaseUrl.Text = s.OpenAIBaseUrl;
         TxtOpenAiModel.Text = s.OpenAIModel;
+        PwdClaude.Password = _settings.GetClaudeApiKey();
+        CmbClaudeModel.Text = string.IsNullOrWhiteSpace(s.ClaudeModel) ? "claude-haiku-5-5" : s.ClaudeModel;
 
         SelectComboByTag(CmbOcrMode, s.DefaultOcrMode switch
         {
@@ -329,6 +336,13 @@ public partial class SettingsWindow : Window
             return res;
         });
 
+    private void BtnGetClaudeKey_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl("https://console.anthropic.com/settings/keys");
+
+    private async void BtnTestClaude_Click(object sender, RoutedEventArgs e) =>
+        await RunTestAsync(BtnTestClaude, TxtClaudeStatus, () =>
+            ConnectionTester.TestClaudeAsync(PwdClaude.Password, CmbClaudeModel.Text));
+
     private async void BtnTestOpenAi_Click(object sender, RoutedEventArgs e) =>
         await RunTestAsync(BtnTestOpenAi, TxtOpenAiStatus, () =>
             ConnectionTester.TestOpenAiAsync(PwdOpenAi.Password, TxtOpenAiBaseUrl.Text));
@@ -419,7 +433,14 @@ public partial class SettingsWindow : Window
         if (CmbAiProvider.SelectedItem is ComboBoxItem aiItem)
             s.AiProvider = aiItem.Tag?.ToString() ?? "Gemini";
 
-        _settings.SetApiKeys(s, null, PwdGemini.Password, PwdOpenAi.Password);
+        s.EnginePriority = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4 }
+            .Select(c => (c.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty)
+            .ToList();
+        if (CmbBilingualDefault.SelectedItem is ComboBoxItem biItem)
+            s.BilingualMode = BilingualFormatter.Normalize(biItem.Tag?.ToString());
+
+        _settings.SetApiKeys(s, null, PwdGemini.Password, PwdOpenAi.Password, PwdClaude.Password);
+        s.ClaudeModel = string.IsNullOrWhiteSpace(CmbClaudeModel.Text) ? "claude-haiku-5-5" : CmbClaudeModel.Text.Trim();
         s.GeminiModel = string.IsNullOrWhiteSpace(TxtGeminiModel.Text) ? "auto" : TxtGeminiModel.Text.Trim();
         s.OpenAIBaseUrl = string.IsNullOrWhiteSpace(TxtOpenAiBaseUrl.Text) ? "https://api.openai.com/v1" : TxtOpenAiBaseUrl.Text.Trim();
         s.OpenAIModel = string.IsNullOrWhiteSpace(TxtOpenAiModel.Text) ? "gpt-4o-mini" : TxtOpenAiModel.Text.Trim();

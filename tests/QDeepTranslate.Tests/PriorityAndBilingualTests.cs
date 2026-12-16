@@ -1,0 +1,59 @@
+using QDeepTranslate.Services;
+using Xunit;
+
+namespace QDeepTranslate.Tests;
+
+public sealed class PriorityAndBilingualTests
+{
+    [Fact]
+    public void PriorityChain_NormalizesRemovesDuplicates_AndAppendsGoogle()
+    {
+        var chain = TranslationOrchestrator.BuildPriorityChain(new[] { "claude", "", "Gemini", "Claude", "unknown" });
+        Assert.Equal(new[] { "Claude", "Gemini", "Google" }, chain);
+    }
+
+    [Fact]
+    public void PriorityChain_KeepsUserOrder_WhenGoogleAlreadyListed()
+    {
+        var chain = TranslationOrchestrator.BuildPriorityChain(new[] { "Google", "Claude" });
+        Assert.Equal(new[] { "Google", "Claude" }, chain);
+    }
+
+    [Fact]
+    public void Bilingual_EnVi_InterleavesParagraphs_EnglishOnTop()
+    {
+        string result = BilingualFormatter.Format("Hello world\nSecond line", "Xin chào\nDòng hai", "en", "vi", "EN/VI");
+        Assert.Equal("Hello world\r\nXin chào\r\n\r\nSecond line\r\nDòng hai", result);
+    }
+
+    [Theory]
+    [InlineData("Hello", "Xin chào", "en", "vi", "VI/EN", "Xin chào\r\nHello")]
+    [InlineData("Xin chào", "Hello", "vi", "en", "EN/VI", "Hello\r\nXin chào")]
+    [InlineData("Xin chào", "Hello", "vi", "en", "VI/EN", "Xin chào\r\nHello")]
+    public void Bilingual_PutsTopLanguageFirst(string src, string tr, string srcLang, string tgtLang, string mode, string expected)
+    {
+        Assert.Equal(expected, BilingualFormatter.Format(src, tr, srcLang, tgtLang, mode));
+    }
+
+    [Fact]
+    public void Bilingual_FallsBackToBlocks_WhenParagraphCountsDiffer()
+    {
+        Assert.Equal("a\r\nb\r\n\r\nx y", BilingualFormatter.Format("a\nb", "x y", "en", "vi", "EN/VI"));
+    }
+
+    [Fact]
+    public void Bilingual_Off_ReturnsTranslationOnly()
+    {
+        Assert.Equal("x", BilingualFormatter.Format("a", "x", "en", "vi", "Off"));
+    }
+
+    [Theory]
+    [InlineData("EN/VI", "vi", "en")]
+    [InlineData("VI/EN", "en", "vi")]
+    [InlineData("EN/VI", "ja", null)]
+    [InlineData("Off", "en", null)]
+    public void Bilingual_ResolvesTargetFromPair(string mode, string src, string? expected)
+    {
+        Assert.Equal(expected, BilingualFormatter.ResolveTarget(mode, src));
+    }
+}

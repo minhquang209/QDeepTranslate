@@ -20,18 +20,20 @@ public sealed class SettingsServiceTests : IDisposable
     {
         var svc = new SettingsService(_tempDir);
         var s = new AppSettings();
-        svc.SetApiKeys(s, "deepl-test-key:fx", "gemini-test-key", "sk-openai-test");
+        svc.SetApiKeys(s, "deepl-test-key:fx", "gemini-test-key", "sk-openai-test", "sk-ant-claude-test");
         svc.Save(s);
 
         // Plaintext key must never appear in settings.json
         var rawJson = File.ReadAllText(svc.SettingsPath);
         Assert.DoesNotContain("gemini-test-key", rawJson);
         Assert.DoesNotContain("deepl-test-key:fx", rawJson);
+        Assert.DoesNotContain("sk-ant-claude-test", rawJson);
 
         var reloaded = new SettingsService(_tempDir);
         Assert.Equal("deepl-test-key:fx", reloaded.GetDeepLApiKey());
         Assert.Equal("gemini-test-key", reloaded.GetGeminiApiKey());
         Assert.Equal("sk-openai-test", reloaded.GetOpenAIApiKey());
+        Assert.Equal("sk-ant-claude-test", reloaded.GetClaudeApiKey());
     }
 
     [Fact]

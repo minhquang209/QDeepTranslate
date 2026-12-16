@@ -15,6 +15,9 @@
 - **Đa nguồn dịch & BYOK (mỗi người tự dùng key cá nhân):**
   - Mặc định dùng ngay không cần key (**Google Translate Free** + dự phòng **Bing**).
   - Cắm thêm **Gemini API Key** (miễn phí từ Google AI Studio) hoặc OpenAI Key trong **Cài đặt → Nguồn dịch & API** (lưu mã hóa Windows DPAPI cục bộ).
+  - **Claude (Anthropic):** tạo key tại console.anthropic.com → dán vào ô **Claude API Key**, chọn **AI Provider = Anthropic Claude**, bấm **Kiểm tra kết nối**. Model gợi ý: `claude-haiku-5-5` (nhanh, rẻ) hoặc `claude-sonnet-5-5` (chất lượng cao). Có thể đặt biến môi trường `ANTHROPIC_API_KEY` thay cho việc nhập key.
+  - **Thứ tự ưu tiên:** Cài đặt → Nguồn dịch & API → Nguồn dịch mặc định = *Theo thứ tự ưu tiên*, rồi chọn Ưu tiên 1–4 (ví dụ Claude → Gemini → OpenAI → Google). Nguồn lỗi/chưa có key sẽ tự bỏ qua; Google luôn là dự phòng cuối. Viết lại câu và AI Vision OCR cũng theo thứ tự các AI trong danh sách.
+  - **Song ngữ:** ô *Song ngữ* trên cửa sổ dịch (Tắt / EN/VI / VI/EN). EN/VI = tiếng Anh dòng trên, tiếng Việt dòng dưới, từng đoạn một; nút Sao chép/Thay thế lấy cả bản song ngữ.
 - **Từ điển thuật ngữ (`glossary.xlsx` / `.csv`):** Đặt cạnh file `.exe` với 3 cột `Source | Target | Note`; hỗ trợ vừa mở sửa bằng Excel vừa bấm `Ctrl+S` là app tự nạp lại tức thì.
 - **Tự động cập nhật 1-click:** Chuột phải icon khay hệ thống → **Thông tin & Cập nhật...** (giữ nguyên `settings.json` và `glossary.xlsx`).
 

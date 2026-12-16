@@ -36,6 +36,7 @@ public partial class TranslationPopupWindow : Window
     private bool _manualTargetLangOverride;
     private bool _manualLayer2LangOverride;
     private bool _showCleanWriteText;
+    private TranslationResult? _lastLayer1Result;
     private bool _isTemporaryWheelZoomed;
     private double _sessionFontSize = ResponsiveTypography.DefaultBaseFontSize;
     private PhysicalPoint _anchorPoint;
@@ -87,12 +88,14 @@ public partial class TranslationPopupWindow : Window
                 _currentSourceText,
                 _settings.Current.PrimaryTargetLanguage,
                 _settings.Current.SecondaryTargetLanguage);
+        _currentTargetLang = ApplyBilingualTarget(_currentTargetLang);
         _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
             _currentSourceText,
             _currentTargetLang,
             _settings.Current.SecondLayerTargetLanguage);
 
         ApplyThemeAndFonts();
+        SetBilingualCombo(_settings.Current.BilingualMode);
         SetTargetLangCombo(_currentTargetLang);
         SetLayer2TargetLangCombo(_currentLayer2TargetLang);
         UpdateModeUi();
@@ -208,6 +211,7 @@ public partial class TranslationPopupWindow : Window
         ResetPopupDimensionsForNewContent();
 
         ApplyThemeAndFonts();
+        SetBilingualCombo(_settings.Current.BilingualMode);
         SetTargetLangCombo(_currentTargetLang);
         if (canTriggerLayer2)
             SetLayer2TargetLangCombo(_currentLayer2TargetLang);
@@ -631,10 +635,14 @@ public partial class TranslationPopupWindow : Window
         TxtLoading.Visibility = Visibility.Collapsed;
         _lastResultSuccess = res.Success;
 
+        _lastLayer1Result = _isWriteMode ? null : res;
+        UpdatePriorityButton(res);
+
         if (res.Success)
         {
-            _lastCleanResultText = res.TranslatedText;
-            TxtResult.Text = res.TranslatedText;
+            string display = FormatBilingualIfEnabled(res);
+            _lastCleanResultText = display;
+            TxtResult.Text = display;
             TxtSourceLangBadge.Text = string.IsNullOrWhiteSpace(res.DetectedSourceLanguage)
                 ? "Auto"
                 : res.DetectedSourceLanguage.ToUpperInvariant();
@@ -804,6 +812,9 @@ public partial class TranslationPopupWindow : Window
             CmbLayer2TargetLang.Background = BrushFromRgb(30, 41, 59);
             CmbLayer2TargetLang.BorderBrush = BrushFromRgb(71, 85, 105);
             CmbLayer2TargetLang.Foreground = fg;
+            CmbBilingual.Background = BrushFromRgb(30, 41, 59);
+            CmbBilingual.BorderBrush = BrushFromRgb(71, 85, 105);
+            CmbBilingual.Foreground = fg;
             CmbWriteLang.Background = BrushFromRgb(30, 41, 59);
             CmbWriteLang.BorderBrush = BrushFromRgb(71, 85, 105);
             CmbWriteLang.Foreground = fg;
@@ -851,6 +862,9 @@ public partial class TranslationPopupWindow : Window
             TxtSourceLangBadge.Foreground = fg;
             Resources["GlossaryChipBg"] = BrushFromRgb(226, 232, 240);
             Resources["GlossaryChipFg"] = BrushFromRgb(30, 41, 59);
+            CmbBilingual.Background = BrushFromRgb(241, 245, 249);
+            CmbBilingual.BorderBrush = BrushFromRgb(203, 213, 225);
+            CmbBilingual.Foreground = fg;
             CmbTargetLang.Background = BrushFromRgb(241, 245, 249);
             CmbTargetLang.BorderBrush = BrushFromRgb(203, 213, 225);
             CmbTargetLang.Foreground = fg;
@@ -889,7 +903,7 @@ public partial class TranslationPopupWindow : Window
         var idleBg = System.Windows.Media.Brushes.Transparent;
         var idleFg = dark ? BrushFromRgb(203, 213, 225) : BrushFromRgb(71, 85, 105);
 
-        var buttons = new[] { BtnGoogle, BtnBing, BtnAI, BtnWrite };
+        var buttons = new[] { BtnPriority, BtnGoogle, BtnBing, BtnAI, BtnWrite };
         foreach (var btn in buttons)
         {
             var tag = btn.Tag?.ToString() ?? "";
@@ -902,6 +916,7 @@ public partial class TranslationPopupWindow : Window
         }
 
         RewriteBarBorder.Visibility = _isWriteMode ? Visibility.Visible : Visibility.Collapsed;
+        BilingualPanel.Visibility = _isWriteMode ? Visibility.Collapsed : Visibility.Visible;
         LanguageControlsPanel.Visibility = (!_isWriteMode && !IsSecondLayerActive)
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -950,13 +965,16 @@ public partial class TranslationPopupWindow : Window
         _suppressComboEvent = false;
     }
 
-    private static string NormalizeEngineTag(string engineUsed)
+    private string NormalizeEngineTag(string engineUsed)
     {
+        if (string.Equals(_settings.Current.ActiveEngine, "Priority", StringComparison.OrdinalIgnoreCase))
+            return "Priority";
         if (string.IsNullOrWhiteSpace(engineUsed)) return "Google";
         if (engineUsed.StartsWith("Bing", StringComparison.OrdinalIgnoreCase)) return "Bing";
         if (engineUsed.StartsWith("AI", StringComparison.OrdinalIgnoreCase) ||
             engineUsed.StartsWith("Gemini", StringComparison.OrdinalIgnoreCase) ||
-            engineUsed.StartsWith("OpenAI", StringComparison.OrdinalIgnoreCase))
+            engineUsed.StartsWith("OpenAI", StringComparison.OrdinalIgnoreCase) ||
+            engineUsed.StartsWith("Claude", StringComparison.OrdinalIgnoreCase))
             return "AI";
         return "Google";
     }
@@ -969,6 +987,91 @@ public partial class TranslationPopupWindow : Window
         _showCleanWriteText = !_showCleanWriteText;
         UpdateModeUi();
         RenderResultBody();
+    }
+
+    // ───────────── Song ngữ (bilingual) & Ưu tiên (priority) helpers ─────────────
+
+    private string ApplyBilingualTarget(string currentTarget)
+    {
+        if (_manualTargetLangOverride || string.IsNullOrWhiteSpace(_currentSourceText)) return currentTarget;
+        var forced = BilingualFormatter.ResolveTarget(
+            _settings.Current.BilingualMode,
+            LanguageDetector.Detect(_currentSourceText));
+        return forced ?? currentTarget;
+    }
+
+    private string FormatBilingualIfEnabled(TranslationResult res)
+    {
+        string mode = _settings.Current.BilingualMode;
+        if (_isWriteMode || !BilingualFormatter.IsOn(mode))
+            return res.TranslatedText;
+
+        string source = !string.IsNullOrWhiteSpace(res.ExtractedSourceText)
+            ? res.ExtractedSourceText!
+            : _currentSourceText;
+        if (string.IsNullOrWhiteSpace(source) || source is "[OCR]" or "[AI Vision OCR]")
+            return res.TranslatedText;
+
+        string srcLang = string.IsNullOrWhiteSpace(res.DetectedSourceLanguage) ||
+                         string.Equals(res.DetectedSourceLanguage, "auto", StringComparison.OrdinalIgnoreCase)
+            ? LanguageDetector.Detect(source)
+            : res.DetectedSourceLanguage;
+        string tgtLang = string.IsNullOrWhiteSpace(res.TargetLanguage) ? _currentTargetLang : res.TargetLanguage;
+
+        return BilingualFormatter.Format(source, res.TranslatedText, srcLang, tgtLang, mode);
+    }
+
+    private void SetBilingualCombo(string? mode) =>
+        SelectComboItemByTag(CmbBilingual, BilingualFormatter.Normalize(mode));
+
+    private void UpdatePriorityButton(TranslationResult res)
+    {
+        if (!string.Equals(_currentEngine, "Priority", StringComparison.OrdinalIgnoreCase) || _isWriteMode)
+        {
+            BtnPriority.Content = "Ưu tiên";
+            return;
+        }
+
+        string used = res.EngineUsed ?? string.Empty;
+        string shortName =
+            used.Contains("Claude", StringComparison.OrdinalIgnoreCase) ? "Claude" :
+            used.Contains("Gemini", StringComparison.OrdinalIgnoreCase) ? "Gemini" :
+            used.Contains("OpenAI", StringComparison.OrdinalIgnoreCase) ? "OpenAI" :
+            used.StartsWith("Bing", StringComparison.OrdinalIgnoreCase) ? "Bing" :
+            used.StartsWith("Google", StringComparison.OrdinalIgnoreCase) ? "Google" : string.Empty;
+
+        BtnPriority.Content = res.Success && shortName.Length > 0 ? $"★ {shortName}" : "Ưu tiên";
+        BtnPriority.ToolTip = $"Thứ tự ưu tiên: {string.Join(" → ", _orchestrator.GetPriorityChain())}" +
+                              (res.Success && shortName.Length > 0
+                                  ? $"\nĐã dùng: {shortName}{(res.UsedFallback ? " (dự phòng)" : string.Empty)}"
+                                  : string.Empty) +
+                              "\n(Alt+0)";
+    }
+
+    private async void CmbBilingual_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressComboEvent) return;
+        if (CmbBilingual.SelectedItem is not ComboBoxItem item || item.Tag is not string mode) return;
+
+        var s = _settings.Current;
+        s.BilingualMode = BilingualFormatter.Normalize(mode);
+        _settings.Save(s);
+
+        if (_isWriteMode || string.IsNullOrWhiteSpace(_currentSourceText)) return;
+
+        // If the bilingual pair implies another target language, translate again; otherwise just re-format.
+        string newTarget = ApplyBilingualTarget(_currentTargetLang);
+        if (!string.Equals(newTarget, _currentTargetLang, StringComparison.OrdinalIgnoreCase))
+        {
+            _currentTargetLang = newTarget;
+            SetTargetLangCombo(_currentTargetLang);
+            await ExecuteTranslationAsync();
+        }
+        else if (_lastLayer1Result != null)
+        {
+            ApplyResult(_lastLayer1Result);
+            RepositionAfterContentUpdate();
+        }
     }
 
     private async void EngineBtn_Click(object sender, RoutedEventArgs e)
@@ -1468,6 +1571,7 @@ public partial class TranslationPopupWindow : Window
                 return;
             }
 
+            if (key == Key.D0) { e.Handled = true; await SwitchEngineAsync("Priority"); return; }
             if (key == Key.D1) { e.Handled = true; await SwitchEngineAsync("Google"); return; }
             if (key == Key.D2) { e.Handled = true; await SwitchEngineAsync("Bing"); return; }
             if (key == Key.D3) { e.Handled = true; await SwitchEngineAsync("AI"); return; }

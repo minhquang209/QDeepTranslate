@@ -35,19 +35,85 @@ public sealed class AiLlmEngine : ITranslationEngine
 
     public bool IsConfigured() =>
         !string.IsNullOrWhiteSpace(_settings.GetGeminiApiKey()) ||
-        !string.IsNullOrWhiteSpace(_settings.GetOpenAIApiKey());
+        !string.IsNullOrWhiteSpace(_settings.GetOpenAIApiKey()) ||
+        !string.IsNullOrWhiteSpace(_settings.GetClaudeApiKey());
 
     private string ResolveActiveProvider()
     {
         var preferred = _settings.Current.AiProvider;
         bool hasGemini = !string.IsNullOrWhiteSpace(_settings.GetGeminiApiKey());
         bool hasOpenAi = !string.IsNullOrWhiteSpace(_settings.GetOpenAIApiKey());
+        bool hasClaude = !string.IsNullOrWhiteSpace(_settings.GetClaudeApiKey());
 
+        if (string.Equals(preferred, "Claude", StringComparison.OrdinalIgnoreCase) && hasClaude)
+            return "Claude";
         if (string.Equals(preferred, "OpenAI", StringComparison.OrdinalIgnoreCase) && hasOpenAi)
             return "OpenAI";
+        if (string.Equals(preferred, "Gemini", StringComparison.OrdinalIgnoreCase) && hasGemini)
+            return "Gemini";
         if (hasGemini) return "Gemini";
+        if (hasClaude) return "Claude";
         if (hasOpenAi) return "OpenAI";
         return preferred;
+    }
+
+    public static readonly string[] AiProviders = { "Claude", "Gemini", "OpenAI" };
+
+    public static bool IsAiProvider(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && AiProviders.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    public bool IsProviderConfigured(string provider) => provider.Trim().ToLowerInvariant() switch
+    {
+        "claude" => !string.IsNullOrWhiteSpace(_settings.GetClaudeApiKey()),
+        "gemini" => !string.IsNullOrWhiteSpace(_settings.GetGeminiApiKey()),
+        "openai" => !string.IsNullOrWhiteSpace(_settings.GetOpenAIApiKey()),
+        _ => false
+    };
+
+    private static string CanonicalProvider(string p) =>
+        AiProviders.First(x => string.Equals(x, p.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// AI providers to try, in order, for AI-only features (Write, AI Vision OCR).
+    /// In "Priority" mode this follows the user's priority list (only providers that have a key);
+    /// otherwise it is the single provider chosen in Settings.
+    /// </summary>
+    public IReadOnlyList<string> GetProviderChain()
+    {
+        if (string.Equals(_settings.Current.ActiveEngine, "Priority", StringComparison.OrdinalIgnoreCase))
+        {
+            var chain = (_settings.Current.EnginePriority ?? new List<string>())
+                .Where(IsAiProvider)
+                .Select(CanonicalProvider)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(IsProviderConfigured)
+                .ToList();
+            if (chain.Count > 0) return chain;
+        }
+        return new[] { ResolveActiveProvider() };
+    }
+
+    private Task<TranslationResult> CallTextProviderAsync(
+        string provider,
+        TranslationRequest request,
+        string systemPrompt,
+        Action<string>? onStatus,
+        CancellationToken ct) => provider switch
+        {
+            "OpenAI" => CallOpenAiTextAsync(request, systemPrompt, ct),
+            "Claude" => CallClaudeTextAsync(request, systemPrompt, ct),
+            _ => CallGeminiTextAsync(request, systemPrompt, onStatus, ct)
+        };
+
+    /// <summary>Translate with one specific AI provider (used by the priority chain).</summary>
+    public Task<TranslationResult> TranslateWithProviderAsync(
+        TranslationRequest request,
+        string provider,
+        Action<string>? onStatus,
+        CancellationToken ct = default)
+    {
+        string systemPrompt = BuildTextPrompt(request.TargetLanguage, request.GlossaryMatches);
+        return CallTextProviderAsync(CanonicalProvider(provider), request, systemPrompt, onStatus, ct);
     }
 
     public Task<TranslationResult> TranslateAsync(TranslationRequest request, CancellationToken ct = default) =>
@@ -60,11 +126,7 @@ public sealed class AiLlmEngine : ITranslationEngine
     {
         string provider = ResolveActiveProvider();
         string systemPrompt = BuildTextPrompt(request.TargetLanguage, request.GlossaryMatches);
-
-        if (provider == "OpenAI")
-            return await CallOpenAiTextAsync(request, systemPrompt, ct);
-
-        return await CallGeminiTextAsync(request, systemPrompt, onStatus, ct);
+        return await CallTextProviderAsync(provider, request, systemPrompt, onStatus, ct);
     }
 
     public async Task<TranslationResult> TranslateImageAsync(
@@ -73,13 +135,20 @@ public sealed class AiLlmEngine : ITranslationEngine
         IReadOnlyList<GlossaryEntry> glossaryHint,
         CancellationToken ct = default)
     {
-        string provider = ResolveActiveProvider();
         string base64 = Convert.ToBase64String(pngBytes);
         string prompt = BuildVisionPrompt(targetLanguage, glossaryHint);
 
-        var result = provider == "OpenAI"
-            ? await CallOpenAiVisionAsync(base64, prompt, targetLanguage, glossaryHint, ct)
-            : await CallGeminiVisionAsync(base64, prompt, targetLanguage, glossaryHint, ct);
+        TranslationResult result = MissingKeyResult(targetLanguage);
+        foreach (var provider in GetProviderChain())
+        {
+            result = provider switch
+            {
+                "OpenAI" => await CallOpenAiVisionAsync(base64, prompt, targetLanguage, glossaryHint, ct),
+                "Claude" => await CallClaudeVisionAsync(base64, prompt, targetLanguage, glossaryHint, ct),
+                _ => await CallGeminiVisionAsync(base64, prompt, targetLanguage, glossaryHint, ct)
+            };
+            if (result.Success) break;
+        }
 
         if (!result.Success) return result;
 
@@ -121,7 +190,6 @@ public sealed class AiLlmEngine : ITranslationEngine
         if (string.IsNullOrWhiteSpace(sourceText))
             return new TranslationResult { Success = true, EngineUsed = "Write" };
 
-        string provider = ResolveActiveProvider();
         string detectedLang = LanguageDetector.Detect(sourceText);
         string effectiveTarget = string.IsNullOrWhiteSpace(targetLangOverride) ||
                                  string.Equals(targetLangOverride, "auto", StringComparison.OrdinalIgnoreCase)
@@ -139,9 +207,15 @@ public sealed class AiLlmEngine : ITranslationEngine
             GlossaryMatches = glossaryMatches
         };
 
-        var result = provider == "OpenAI"
-            ? await CallOpenAiTextAsync(request, systemPrompt, ct)
-            : await CallGeminiTextAsync(request, systemPrompt, onStatus, ct);
+        TranslationResult result = MissingKeyResult(effectiveTarget);
+        var chain = GetProviderChain();
+        for (int i = 0; i < chain.Count; i++)
+        {
+            result = await CallTextProviderAsync(chain[i], request, systemPrompt, onStatus, ct);
+            if (result.Success) break;
+            if (i + 1 < chain.Count)
+                onStatus?.Invoke($"{chain[i]} lỗi, đang chuyển sang {chain[i + 1]}...");
+        }
 
         return new TranslationResult
         {
@@ -597,6 +671,201 @@ public sealed class AiLlmEngine : ITranslationEngine
         }
     }
 
+    // ───────────────────────── Anthropic Claude ─────────────────────────
+
+    public const string ClaudeApiBaseUrl = "https://api.anthropic.com/v1";
+    public const string ClaudeApiVersion = "2023-06-01";
+    public const string ClaudeDefaultModel = "claude-haiku-5-5";
+    public static readonly string[] ClaudeFallbackModels = { "claude-haiku-5-5", "claude-sonnet-5-5" };
+
+    private string ResolveClaudeModel()
+    {
+        string m = _settings.Current.ClaudeModel?.Trim() ?? string.Empty;
+        return string.IsNullOrWhiteSpace(m) || string.Equals(m, "auto", StringComparison.OrdinalIgnoreCase)
+            ? ClaudeDefaultModel
+            : m;
+    }
+
+    private async Task<TranslationResult> CallClaudeTextAsync(TranslationRequest request, string systemPrompt, CancellationToken ct)
+    {
+        string key = _settings.GetClaudeApiKey();
+        if (string.IsNullOrWhiteSpace(key))
+            return MissingKeyResult(request.TargetLanguage);
+
+        object BuildBody(string model) => new
+        {
+            model,
+            max_tokens = 4096,
+            system = systemPrompt,
+            messages = new object[]
+            {
+                new { role = "user", content = request.Text }
+            }
+        };
+
+        return await ExecuteClaudeAsync(key, BuildBody, request.TargetLanguage, request.GlossaryMatches, TimeSpan.FromSeconds(20), ct);
+    }
+
+    private async Task<TranslationResult> CallClaudeVisionAsync(
+        string pngBase64,
+        string prompt,
+        string targetLanguage,
+        IReadOnlyList<GlossaryEntry> glossaryHint,
+        CancellationToken ct)
+    {
+        string key = _settings.GetClaudeApiKey();
+        if (string.IsNullOrWhiteSpace(key))
+            return MissingKeyResult(targetLanguage);
+
+        object BuildBody(string model) => new
+        {
+            model,
+            max_tokens = 4096,
+            messages = new object[]
+            {
+                new
+                {
+                    role = "user",
+                    content = new object[]
+                    {
+                        new { type = "image", source = new { type = "base64", media_type = "image/png", data = pngBase64 } },
+                        new { type = "text", text = prompt }
+                    }
+                }
+            }
+        };
+
+        return await ExecuteClaudeAsync(key, BuildBody, targetLanguage, glossaryHint, TimeSpan.FromSeconds(30), ct);
+    }
+
+    /// <summary>
+    /// Calls the Anthropic Messages API. If the configured model is missing/retired (404) or
+    /// overloaded (429/529/5xx), retries once with the next fallback model within the time budget.
+    /// </summary>
+    private async Task<TranslationResult> ExecuteClaudeAsync(
+        string apiKey,
+        Func<string, object> buildBody,
+        string targetLang,
+        IReadOnlyList<GlossaryEntry> glossary,
+        TimeSpan totalTimeout,
+        CancellationToken ct)
+    {
+        string configured = ResolveClaudeModel();
+        var candidates = new List<string> { configured };
+        foreach (var fb in ClaudeFallbackModels)
+            if (!candidates.Contains(fb, StringComparer.OrdinalIgnoreCase)) candidates.Add(fb);
+
+        TranslationResult? lastFailure = null;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(totalTimeout);
+
+            for (int i = 0; i < candidates.Count && i < 2; i++)
+            {
+                string model = candidates[i];
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{ClaudeApiBaseUrl}/messages")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(buildBody(model)), Encoding.UTF8, "application/json")
+                };
+                req.Headers.Add("x-api-key", apiKey);
+                req.Headers.Add("anthropic-version", ClaudeApiVersion);
+
+                using var resp = await _http.SendAsync(req, cts.Token);
+                var json = await resp.Content.ReadAsStringAsync(cts.Token);
+                int code = (int)resp.StatusCode;
+
+                if (resp.IsSuccessStatusCode)
+                {
+                    string text = ParseClaudeText(json);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        lastFailure = ClaudeFailure(targetLang, "Claude trả về nội dung rỗng (có thể bị từ chối).");
+                        break;
+                    }
+                    return new TranslationResult
+                    {
+                        Success = true,
+                        TranslatedText = text,
+                        TargetLanguage = targetLang,
+                        EngineUsed = "AI (Claude)",
+                        MatchedGlossary = glossary
+                    };
+                }
+
+                lastFailure = ClaudeFailure(targetLang, code is 401 or 403
+                    ? $"Claude API Key không hợp lệ (HTTP {code})."
+                    : $"Claude HTTP {code}: {ExtractClaudeError(json)}");
+
+                bool retryable = code is 404 or 429 or 500 or 502 or 503 or 529;
+                if (!retryable) break;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return ClaudeFailure(targetLang, $"Claude phản hồi quá {totalTimeout.TotalSeconds:0}s (timeout). Hãy thử lại.");
+        }
+        catch (Exception ex)
+        {
+            return ClaudeFailure(targetLang, $"Lỗi Claude API: {ex.Message}");
+        }
+
+        return lastFailure ?? ClaudeFailure(targetLang, "Không gọi được Claude API.");
+    }
+
+    private static TranslationResult ClaudeFailure(string targetLang, string message) => new()
+    {
+        Success = false,
+        EngineUsed = "AI (Claude)",
+        TargetLanguage = targetLang,
+        ErrorMessage = message
+    };
+
+    /// <summary>Concatenates all "text" content blocks of an Anthropic Messages API response.</summary>
+    public static string ParseClaudeText(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+                return string.Empty;
+
+            var sb = new StringBuilder();
+            foreach (var block in content.EnumerateArray())
+            {
+                if (block.TryGetProperty("type", out var t) && t.GetString() == "text" &&
+                    block.TryGetProperty("text", out var txt) && txt.ValueKind == JsonValueKind.String)
+                {
+                    sb.Append(txt.GetString());
+                }
+            }
+            return sb.ToString().Trim();
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    public static string ExtractClaudeError(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("error", out var err) &&
+                err.TryGetProperty("message", out var msg))
+            {
+                return Truncate(msg.GetString() ?? json, 160);
+            }
+        }
+        catch { }
+        return Truncate(json, 160);
+    }
+
     private static string BuildTextPrompt(string targetLang, IReadOnlyList<GlossaryEntry> glossary)
     {
         string langLabel = targetLang.ToLowerInvariant() switch
@@ -746,7 +1015,7 @@ public sealed class AiLlmEngine : ITranslationEngine
         Success = false,
         EngineUsed = "AI",
         TargetLanguage = targetLang,
-        ErrorMessage = "Chưa nhập Gemini hoặc OpenAI API Key trong Cài đặt."
+        ErrorMessage = "Chưa nhập Gemini, OpenAI hoặc Claude API Key trong Cài đặt."
     };
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];

@@ -95,8 +95,17 @@ public sealed class SettingsService
             : Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? string.Empty;
     }
 
-    public void SetApiKeys(AppSettings settings, string? deepLKey, string? geminiKey, string? openAiKey)
+    public string GetClaudeApiKey()
     {
+        var saved = Unprotect(Current.ClaudeApiKeyEnc);
+        return !string.IsNullOrWhiteSpace(saved)
+            ? saved
+            : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") ?? string.Empty;
+    }
+
+    public void SetApiKeys(AppSettings settings, string? deepLKey, string? geminiKey, string? openAiKey, string? claudeKey = null)
+    {
+        if (claudeKey != null) settings.ClaudeApiKeyEnc = Protect(claudeKey.Trim());
         if (deepLKey != null) settings.DeepLApiKeyEnc = Protect(deepLKey.Trim());
         if (geminiKey != null) settings.GeminiApiKeyEnc = Protect(geminiKey.Trim());
         if (openAiKey != null) settings.OpenAIApiKeyEnc = Protect(openAiKey.Trim());

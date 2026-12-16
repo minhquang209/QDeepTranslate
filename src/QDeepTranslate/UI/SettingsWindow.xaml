@@ -276,17 +276,82 @@
 
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Nguồn dịch mặc định:" VerticalAlignment="Center" FontWeight="SemiBold"/>
                             <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbActiveEngine" Height="24">
+                                <ComboBoxItem Content="Theo thứ tự ưu tiên (tự chuyển khi lỗi)" Tag="Priority"/>
                                 <ComboBoxItem Content="Google (Miễn phí, không cần key)" Tag="Google"/>
                                 <ComboBoxItem Content="Bing (Miễn phí, không cần key)" Tag="Bing"/>
-                                <ComboBoxItem Content="AI Ngữ cảnh (Gemini / OpenAI)" Tag="AI"/>
+                                <ComboBoxItem Content="AI Ngữ cảnh (Gemini / OpenAI / Claude)" Tag="AI"/>
                             </ComboBox>
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="AI Provider cho nút 'AI':" VerticalAlignment="Center"/>
                             <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbAiProvider" Height="24">
                                 <ComboBoxItem Content="Google Gemini" Tag="Gemini"/>
                                 <ComboBoxItem Content="OpenAI / Tương thích" Tag="OpenAI"/>
+                                <ComboBoxItem Content="Anthropic Claude" Tag="Claude"/>
                             </ComboBox>
                         </Grid>
+
+                        <GroupBox Header="Thứ tự ưu tiên nguồn dịch (khi chọn 'Theo thứ tự ưu tiên')" Padding="8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="App thử Ưu tiên 1 trước; nếu lỗi, quá thời gian hoặc chưa nhập API Key thì tự chuyển sang Ưu tiên 2, 3, 4. Google luôn được thử cuối cùng làm dự phòng. Viết lại câu (Alt+W) và AI Vision OCR cũng đi theo thứ tự các AI (Claude/Gemini/OpenAI) trong danh sách này."
+                                           FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="30"/>
+                                        <RowDefinition Height="30"/>
+                                    </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Ưu tiên 1:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbPriority1" Height="24" Margin="0,0,10,0">
+                                        <ComboBoxItem Content="(Không dùng)" Tag=""/>
+                                        <ComboBoxItem Content="Claude" Tag="Claude"/>
+                                        <ComboBoxItem Content="Gemini" Tag="Gemini"/>
+                                        <ComboBoxItem Content="OpenAI" Tag="OpenAI"/>
+                                        <ComboBoxItem Content="Google" Tag="Google"/>
+                                        <ComboBoxItem Content="Bing" Tag="Bing"/>
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Ưu tiên 2:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox Grid.Row="0" Grid.Column="3" x:Name="CmbPriority2" Height="24" Margin="0,0,10,0">
+                                        <ComboBoxItem Content="(Không dùng)" Tag=""/>
+                                        <ComboBoxItem Content="Claude" Tag="Claude"/>
+                                        <ComboBoxItem Content="Gemini" Tag="Gemini"/>
+                                        <ComboBoxItem Content="OpenAI" Tag="OpenAI"/>
+                                        <ComboBoxItem Content="Google" Tag="Google"/>
+                                        <ComboBoxItem Content="Bing" Tag="Bing"/>
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Ưu tiên 3:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbPriority3" Height="24" Margin="0,0,10,0">
+                                        <ComboBoxItem Content="(Không dùng)" Tag=""/>
+                                        <ComboBoxItem Content="Claude" Tag="Claude"/>
+                                        <ComboBoxItem Content="Gemini" Tag="Gemini"/>
+                                        <ComboBoxItem Content="OpenAI" Tag="OpenAI"/>
+                                        <ComboBoxItem Content="Google" Tag="Google"/>
+                                        <ComboBoxItem Content="Bing" Tag="Bing"/>
+                                    </ComboBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Ưu tiên 4:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox Grid.Row="1" Grid.Column="3" x:Name="CmbPriority4" Height="24" Margin="0,0,10,0">
+                                        <ComboBoxItem Content="(Không dùng)" Tag=""/>
+                                        <ComboBoxItem Content="Claude" Tag="Claude"/>
+                                        <ComboBoxItem Content="Gemini" Tag="Gemini"/>
+                                        <ComboBoxItem Content="OpenAI" Tag="OpenAI"/>
+                                        <ComboBoxItem Content="Google" Tag="Google"/>
+                                        <ComboBoxItem Content="Bing" Tag="Bing"/>
+                                    </ComboBox>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <TextBlock Text="Song ngữ mặc định:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox x:Name="CmbBilingualDefault" Width="140" Height="24">
+                                        <ComboBoxItem Content="Tắt" Tag="Off"/>
+                                        <ComboBoxItem Content="EN/VI (Anh trên, Việt dưới)" Tag="EN/VI"/>
+                                        <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                        </GroupBox>
 
                         <GroupBox Header="Google Gemini API (Dịch chuyên ngành + Viết lại câu + AI Vision OCR)" Padding="8" Margin="0,0,0,10">
                             <StackPanel>
@@ -312,6 +377,37 @@
                                     <Button x:Name="BtnTestGemini" Content="Kiểm tra kết nối" Padding="8,3" FontSize="11.5" Click="BtnTestGemini_Click"/>
                                 </StackPanel>
                                 <TextBlock x:Name="TxtGeminiStatus" Margin="0,5,0,0" FontSize="11" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Anthropic Claude API (Dịch + Viết lại câu + AI Vision OCR)" Padding="8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Tạo key tại console.anthropic.com → API Keys → Create Key (tài khoản cần có credit). Dán key vào ô dưới, chọn 'Anthropic Claude' ở mục AI Provider phía trên rồi bấm Kiểm tra. Model gợi ý: claude-haiku-5-5 (nhanh, rẻ) hoặc claude-sonnet-5-5 (chất lượng cao hơn)."
+                                           FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="28"/>
+                                        <RowDefinition Height="28"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Claude API Key:" VerticalAlignment="Center"/>
+                                    <PasswordBox Grid.Row="0" Grid.Column="1" x:Name="PwdClaude" Height="23" VerticalContentAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Model:" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbClaudeModel" Height="23" IsEditable="True" VerticalContentAlignment="Center">
+                                        <ComboBoxItem Content="claude-haiku-5-5"/>
+                                        <ComboBoxItem Content="claude-sonnet-5-5"/>
+                                        <ComboBoxItem Content="claude-opus-5-5"/>
+                                    </ComboBox>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="BtnGetClaudeKey" Content="Lấy API Key ↗" Padding="8,3" Margin="0,0,6,0" FontSize="11.5" Background="#D97757" Foreground="White" BorderThickness="0" Click="BtnGetClaudeKey_Click"/>
+                                    <Button x:Name="BtnTestClaude" Content="Kiểm tra kết nối" Padding="8,3" FontSize="11.5" Click="BtnTestClaude_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtClaudeStatus" Margin="0,5,0,0" FontSize="11" TextWrapping="Wrap"/>
                             </StackPanel>
                         </GroupBox>
 

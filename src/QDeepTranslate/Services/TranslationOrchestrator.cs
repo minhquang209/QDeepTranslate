@@ -32,7 +32,8 @@ public sealed class TranslationOrchestrator
             ["Bing"] = bing,
             ["AI"] = _aiEngine,
             ["Gemini"] = _aiEngine,
-            ["OpenAI"] = _aiEngine
+            ["OpenAI"] = _aiEngine,
+            ["Claude"] = _aiEngine
         };
     }
 
@@ -85,6 +86,15 @@ public sealed class TranslationOrchestrator
             GlossaryMatches = glossaryMatches
         };
 
+        if (string.Equals(engineName, "Priority", StringComparison.OrdinalIgnoreCase))
+        {
+            var prioritized = await TranslateWithPriorityAsync(request, onStatus, ct);
+            // Don't cache a fallback result, so the preferred engine is retried next time
+            if (prioritized.Success && !prioritized.UsedFallback)
+                AddToCache(cacheKey, prioritized);
+            return prioritized;
+        }
+
         var engine = GetEngine(engineName);
         var result = engine is AiLlmEngine ai
             ? await ai.TranslateAsync(request, onStatus, ct)
@@ -117,6 +127,97 @@ public sealed class TranslationOrchestrator
         return result;
     }
 
+    /// <summary>
+    /// Builds the effective priority chain: the user's list (duplicates/blank removed, unknown names dropped),
+    /// with Google appended as a final safety net when it is not already in the list.
+    /// </summary>
+    public static IReadOnlyList<string> BuildPriorityChain(IEnumerable<string>? priority)
+    {
+        var known = new[] { "Claude", "Gemini", "OpenAI", "Google", "Bing" };
+        var chain = new List<string>();
+        foreach (var raw in priority ?? Enumerable.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var name = known.FirstOrDefault(k => string.Equals(k, raw.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (name != null && !chain.Contains(name)) chain.Add(name);
+        }
+        if (!chain.Contains("Google")) chain.Add("Google");
+        return chain;
+    }
+
+    public IReadOnlyList<string> GetPriorityChain() => BuildPriorityChain(_settings.Current.EnginePriority);
+
+    private async Task<TranslationResult> TranslateWithPriorityAsync(
+        TranslationRequest request,
+        Action<string>? onStatus,
+        CancellationToken ct)
+    {
+        var chain = GetPriorityChain();
+        TranslationResult? lastFailure = null;
+        var failedNames = new List<string>();
+
+        foreach (var name in chain)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (AiLlmEngine.IsAiProvider(name) && !_aiEngine.IsProviderConfigured(name))
+                continue; // no API key for this provider -> skip silently
+
+            if (failedNames.Count > 0)
+                onStatus?.Invoke($"{failedNames[^1]} lỗi, đang chuyển sang {name}...");
+
+            TranslationResult res;
+            try
+            {
+                res = AiLlmEngine.IsAiProvider(name)
+                    ? await _aiEngine.TranslateWithProviderAsync(request, name, onStatus, ct)
+                    : await _engines[name].TranslateAsync(request, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                res = new TranslationResult
+                {
+                    Success = false,
+                    EngineUsed = name,
+                    TargetLanguage = request.TargetLanguage,
+                    ErrorMessage = ex.Message
+                };
+            }
+
+            if (res.Success)
+            {
+                return new TranslationResult
+                {
+                    Success = true,
+                    TranslatedText = res.TranslatedText,
+                    DetectedSourceLanguage = res.DetectedSourceLanguage,
+                    TargetLanguage = res.TargetLanguage,
+                    EngineUsed = res.EngineUsed,
+                    ExtractedSourceText = res.ExtractedSourceText,
+                    UsedFallback = failedNames.Count > 0,
+                    MatchedGlossary = request.GlossaryMatches
+                };
+            }
+
+            failedNames.Add(name);
+            lastFailure = res;
+        }
+
+        return new TranslationResult
+        {
+            Success = false,
+            EngineUsed = "Priority",
+            TargetLanguage = request.TargetLanguage,
+            ErrorMessage = failedNames.Count == 0
+                ? "Không có nguồn dịch nào khả dụng trong danh sách ưu tiên."
+                : $"Tất cả nguồn dịch đều lỗi ({string.Join(" → ", failedNames)}). Lỗi cuối: {lastFailure?.ErrorMessage}"
+        };
+    }
+
     public async Task<TranslationResult> RewriteAsync(
         string sourceText,
         string? styleKey = null,
@@ -133,7 +234,7 @@ public sealed class TranslationOrchestrator
 
         string langKey = string.IsNullOrWhiteSpace(targetLangOverride) ? "auto" : targetLangOverride.Trim().ToLowerInvariant();
         var glossaryMatches = _glossary.FindMatches(sourceText);
-        string cacheKey = $"write|{GetModelCacheSuffix("AI")}|{style}|{langKey}|v{_glossary.Version}|{sourceText}";
+        string cacheKey = $"write|{string.Join(">", _aiEngine.GetProviderChain().Select(GetModelCacheSuffix))}|{style}|{langKey}|v{_glossary.Version}|{sourceText}";
 
         if (TryGetCached(cacheKey, out var cached))
             return cached;
@@ -147,20 +248,30 @@ public sealed class TranslationOrchestrator
 
     private string GetModelCacheSuffix(string engineName)
     {
+        if (string.Equals(engineName, "Priority", StringComparison.OrdinalIgnoreCase))
+            return string.Join(">", GetPriorityChain()
+                .Where(n => !AiLlmEngine.IsAiProvider(n) || _aiEngine.IsProviderConfigured(n))
+                .Select(n => AiLlmEngine.IsAiProvider(n) ? $"{n}:{GetModelCacheSuffix(n)}" : n));
+
         if (!string.Equals(engineName, "AI", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(engineName, "Gemini", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(engineName, "OpenAI", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(engineName, "OpenAI", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(engineName, "Claude", StringComparison.OrdinalIgnoreCase))
         {
             return "-";
         }
 
         string provider = string.Equals(engineName, "Gemini", StringComparison.OrdinalIgnoreCase) ? "Gemini"
             : string.Equals(engineName, "OpenAI", StringComparison.OrdinalIgnoreCase) ? "OpenAI"
+            : string.Equals(engineName, "Claude", StringComparison.OrdinalIgnoreCase) ? "Claude"
             : _settings.Current.AiProvider;
 
-        string model = string.Equals(provider, "OpenAI", StringComparison.OrdinalIgnoreCase)
-            ? _settings.Current.OpenAIModel
-            : _settings.Current.GeminiModel;
+        string model = provider.ToLowerInvariant() switch
+        {
+            "openai" => _settings.Current.OpenAIModel,
+            "claude" => _settings.Current.ClaudeModel,
+            _ => _settings.Current.GeminiModel
+        };
 
         return $"{provider}:{model}";
     }

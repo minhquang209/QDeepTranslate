@@ -174,6 +174,58 @@ public static class ConnectionTester
         }
     }
 
+    public static async Task<ConnectionTestResult> TestClaudeAsync(
+        string apiKey,
+        string model,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return new ConnectionTestResult(false, "Chưa nhập Claude API Key.");
+
+        string cleanModel = string.IsNullOrWhiteSpace(model) || string.Equals(model.Trim(), "auto", StringComparison.OrdinalIgnoreCase)
+            ? QDeepTranslate.Services.Engines.AiLlmEngine.ClaudeDefaultModel
+            : model.Trim();
+
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var body = new
+            {
+                model = cleanModel,
+                max_tokens = 16,
+                messages = new object[] { new { role = "user", content = "Reply with: OK" } }
+            };
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{QDeepTranslate.Services.Engines.AiLlmEngine.ClaudeApiBaseUrl}/messages")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
+            };
+            req.Headers.Add("x-api-key", apiKey.Trim());
+            req.Headers.Add("anthropic-version", QDeepTranslate.Services.Engines.AiLlmEngine.ClaudeApiVersion);
+
+            using var resp = await Http.SendAsync(req, ct);
+            string json = await resp.Content.ReadAsStringAsync(ct);
+            sw.Stop();
+
+            if (resp.IsSuccessStatusCode)
+                return new ConnectionTestResult(true, $"OK ({sw.ElapsedMilliseconds} ms) — Đã xác thực Claude API, model: {cleanModel}", cleanModel);
+
+            int code = (int)resp.StatusCode;
+            string detail = QDeepTranslate.Services.Engines.AiLlmEngine.ExtractClaudeError(json);
+            return code switch
+            {
+                401 or 403 => new ConnectionTestResult(false, $"Claude API Key không hợp lệ (HTTP {code})."),
+                404 => new ConnectionTestResult(false, $"Không tìm thấy model '{cleanModel}'. Thử claude-haiku-5-5 hoặc claude-sonnet-5-5."),
+                400 when detail.Contains("credit", StringComparison.OrdinalIgnoreCase) =>
+                    new ConnectionTestResult(false, "Key hợp lệ nhưng tài khoản Anthropic chưa có credit. Nạp credit tại console.anthropic.com."),
+                _ => new ConnectionTestResult(false, $"Lỗi Claude HTTP {code}: {detail}")
+            };
+        }
+        catch (Exception ex)
+        {
+            return new ConnectionTestResult(false, $"Lỗi kết nối: {ex.Message}");
+        }
+    }
+
     public static async Task<ConnectionTestResult> TestOpenAiAsync(
         string apiKey,
         string baseUrl,

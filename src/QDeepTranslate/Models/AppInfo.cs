@@ -18,10 +18,21 @@ public static class AppInfo
     public const string OriginNote = "Phát triển dựa trên nền tảng bản QTranslate đã hết hạn / ngừng phát triển.";
 
     // Sau khi tao Repo tren GitHub, dien dang "ten-tai-khoan/ten-repo" (vi du: "namnh/QDeepTranslate")
-    public const string DefaultGitHubRepo = "ndnam7693/QDeepTranslate";
+    public const string DefaultGitHubRepo = "minhquang209/QDeepTranslate";
 
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
+        new ChangelogEntry(
+            "v1.0.4",
+            "2026-12-16",
+            "Thêm Claude API, thứ tự ưu tiên nguồn dịch và chế độ Song ngữ",
+            new[]
+            {
+                "Thêm chế độ 'Theo thứ tự ưu tiên': chọn Ưu tiên 1–4 (Claude, Gemini, OpenAI, Google, Bing); nguồn nào lỗi, quá thời gian hoặc chưa có key sẽ tự chuyển sang nguồn kế tiếp, Google luôn làm dự phòng cuối. Nút '★ Ưu tiên' trên Popup hiện nguồn thực tế đã dùng (Alt+0).",
+                "Thêm ô Song ngữ trên Popup (Tắt / EN/VI / VI/EN): mỗi đoạn hiện 2 ngôn ngữ, ngôn ngữ đứng trước nằm trên; Sao chép / Thay thế lấy luôn bản song ngữ.",
+                "Thêm ô nhập Claude API Key (mã hóa DPAPI, hỗ trợ biến môi trường ANTHROPIC_API_KEY), chọn model claude-haiku-5-5 / claude-sonnet-5-5 / claude-opus-5-5 và nút Kiểm tra kết nối.",
+                "Claude dùng được cho Dịch (nút AI), Viết lại câu (Alt+W), AI Vision OCR (Alt+Q) và Lớp dịch thứ 2; tự thử model dự phòng khi model bị gỡ hoặc quá tải (404/429/529)."
+            }),
         new ChangelogEntry(
             "v1.0.3",
             "2026-12-15",

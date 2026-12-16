@@ -29,14 +29,23 @@ public sealed class AppSettings
     public string SecondLayerTargetLanguage { get; set; } = "ja";
 
     // Translation engines
-    public string ActiveEngine { get; set; } = "Google"; // Google, Bing, DeepL, Gemini, OpenAI
+    public string ActiveEngine { get; set; } = "Priority"; // Priority, Google, Bing, AI
+
+    // Engine priority chain (used when ActiveEngine = "Priority"). Values: Claude, Gemini, OpenAI, Google, Bing or "" (none).
+    // Engines without an API key are skipped automatically; Google is always tried last as a safety net.
+    public List<string> EnginePriority { get; set; } = new() { "Claude", "Gemini", "OpenAI", "Google" };
+
+    // Bilingual output in the popup: Off | EN/VI | VI/EN (first language shown on top of each pair)
+    public string BilingualMode { get; set; } = "Off";
     public string DeepLApiKeyEnc { get; set; } = string.Empty;
     public string GeminiApiKeyEnc { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "auto";
     public string OpenAIApiKeyEnc { get; set; } = string.Empty;
     public string OpenAIBaseUrl { get; set; } = "https://api.openai.com/v1";
     public string OpenAIModel { get; set; } = "gpt-4o-mini";
-    public string AiProvider { get; set; } = "Gemini"; // Gemini | OpenAI (used when popup selects "AI")
+    public string ClaudeApiKeyEnc { get; set; } = string.Empty;
+    public string ClaudeModel { get; set; } = "claude-haiku-5-5";
+    public string AiProvider { get; set; } = "Gemini"; // Gemini | OpenAI | Claude (used when popup selects "AI")
 
     // OCR
     public string DefaultOcrMode { get; set; } = "Windows"; // Windows | AiVision

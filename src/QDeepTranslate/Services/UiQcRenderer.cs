@@ -95,7 +95,7 @@ public static class UiQcRenderer
                         EngineUsed = "AI",
                         DetectedSourceLanguage = "en",
                         TargetLanguage = "vi",
-                        ErrorMessage = "Chưa nhập Gemini hoặc OpenAI API Key trong Cài đặt.",
+                        ErrorMessage = "Chưa nhập Gemini, OpenAI hoặc Claude API Key trong Cài đặt.",
                         MatchedGlossary = matched
                     });
                 RenderAndRecord(popup, Path.Combine(outputDirectory, "03_Popup_Dark_MissingKey.png"), dpi, "#020617", manifestLines);

@@ -199,6 +199,7 @@
                     <DockPanel LastChildFill="False">
                         <!-- Engine Pills -->
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Button x:Name="BtnPriority" Content="Ưu tiên" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Priority" ToolTip="Dịch theo thứ tự ưu tiên trong Cài đặt, tự chuyển nguồn kế tiếp khi lỗi (Alt+0)"/>
                             <Button x:Name="BtnGoogle" Content="Google" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Google"/>
                             <Button x:Name="BtnBing" Content="Bing" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Bing"/>
                             <Button x:Name="BtnAI" Content="AI" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="AI"/>
@@ -212,6 +213,26 @@
                         <Button x:Name="BtnReplace" Content="⇄" ToolTip="Thay thế trực tiếp (Ctrl+Enter)" Style="{StaticResource ActionBtnStyle}" Click="BtnReplace_Click"/>
                         <Button x:Name="BtnMinimize" Content="─" ToolTip="Thu gọn về khay hệ thống (System Tray)" Style="{StaticResource ActionBtnStyle}" Click="BtnMinimize_Click"/>
                         <Button x:Name="BtnClose" Content="✕" ToolTip="Đóng (Esc)" Style="{StaticResource ActionBtnStyle}" Click="BtnClose_Click"/>
+                    </StackPanel>
+
+                    <!-- Bilingual (Song ngữ) -->
+                    <StackPanel x:Name="BilingualPanel" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                                ToolTip="Song ngữ: hiện mỗi đoạn bằng 2 ngôn ngữ (ngôn ngữ đứng trước nằm trên). Sao chép / Thay thế sẽ lấy cả bản song ngữ.">
+                        <TextBlock Text="Song ngữ" FontSize="10.5" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,3,0"/>
+                        <ComboBox x:Name="CmbBilingual"
+                                  Style="{StaticResource CompactComboStyle}"
+                                  Width="62"
+                                  Height="22"
+                                  FontSize="11"
+                                  FontWeight="SemiBold"
+                                  Background="#F1F5F9"
+                                  BorderBrush="#CBD5E1"
+                                  Foreground="#0F172A"
+                                  SelectionChanged="CmbBilingual_SelectionChanged">
+                            <ComboBoxItem Content="Tắt" Tag="Off"/>
+                            <ComboBoxItem Content="EN/VI" Tag="EN/VI"/>
+                            <ComboBoxItem Content="VI/EN" Tag="VI/EN"/>
+                        </ComboBox>
                     </StackPanel>
 
                     <!-- Language Controls -->
