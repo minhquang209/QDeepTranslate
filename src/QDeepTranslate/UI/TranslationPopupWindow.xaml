@@ -213,6 +213,8 @@
                     <!-- Action Buttons -->
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                         <Button x:Name="BtnPin" Content="📌" Opacity="0.45" ToolTip="Ghim cửa sổ (Alt+P)" Style="{StaticResource ActionBtnStyle}" Click="BtnPin_Click"/>
+                        <Button x:Name="BtnCopyLayout" Content="↕" Style="{StaticResource ActionBtnStyle}" Click="BtnCopyLayout_Click"
+                                ToolTip="Kiểu sao chép / thay thế: CÓ cách dòng giữa các đoạn. Bấm để đổi sang LIỀN (không cách dòng)."/>
                         <Button x:Name="BtnCopy" Content="⧉" ToolTip="Sao chép bản dịch (Ctrl+Shift+C)" Style="{StaticResource ActionBtnStyle}" Click="BtnCopy_Click"/>
                         <Button x:Name="BtnReplace" Content="⇄" ToolTip="Thay thế trực tiếp (Ctrl+Enter)" Style="{StaticResource ActionBtnStyle}" Click="BtnReplace_Click"/>
                         <Button x:Name="BtnMinimize" Content="─" ToolTip="Thu gọn về khay hệ thống (System Tray)" Style="{StaticResource ActionBtnStyle}" Click="BtnMinimize_Click"/>

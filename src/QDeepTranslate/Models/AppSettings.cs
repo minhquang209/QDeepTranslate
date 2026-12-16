@@ -39,6 +39,9 @@ public sealed class AppSettings
     // Bilingual output in the popup: Off | EN/VI | VI/EN | SRC/TGT | TGT/SRC (first one shown on top of each pair)
     public string BilingualMode { get; set; } = "Off";        // Layer 1
     public string BilingualModeLayer2 { get; set; } = "Off";  // Layer 2
+
+    // Copy / Replace layout: "Spaced" keeps blank lines between paragraphs, "Compact" removes them
+    public string CopyLayout { get; set; } = "Spaced";
     public string DeepLApiKeyEnc { get; set; } = string.Empty;
     public string GeminiApiKeyEnc { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "auto";

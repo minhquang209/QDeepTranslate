@@ -51,6 +51,14 @@ public sealed class PriorityAndBilingualTests
     }
 
     [Fact]
+    public void CopyLayout_Compact_RemovesBlankLinesButKeepsLineBreaks()
+    {
+        string spaced = "Hello\r\nXin chào\r\n\r\nSecond\r\nDòng hai\r\n\r\n";
+        Assert.Equal("Hello\r\nXin chào\r\nSecond\r\nDòng hai", BilingualFormatter.ApplyLayout(spaced, "Compact"));
+        Assert.Equal(spaced, BilingualFormatter.ApplyLayout(spaced, "Spaced"));
+    }
+
+    [Fact]
     public void Bilingual_Off_ReturnsTranslationOnly()
     {
         Assert.Equal("x", BilingualFormatter.Format("a", "x", "en", "vi", "Off"));

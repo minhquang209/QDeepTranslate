@@ -30,6 +30,7 @@ public static class AppInfo
             {
                 "Khi bấm Ghim (📌 / Alt+P), cửa sổ dịch đứng yên đúng chỗ và giữ nguyên độ rộng; bôi đen đoạn khác rồi bấm phím tắt dịch (vd Ctrl+Q) thì chỉ nội dung được cập nhật, không nhảy theo con trỏ và không cướp focus khỏi tài liệu đang đọc.",
                 "Phím tắt mặc định cho lần cài đầu tiên: Ctrl+C+C (đúp, 150 ms), Ctrl+M dịch nhanh, Ctrl+Shift+M dịch & thay thế, Alt+M chụp OCR, Alt+W viết lại. Máy đã có cài đặt cũ giữ nguyên phím tắt đang dùng.",
+                "Thêm 2 kiểu Sao chép / Thay thế: nút ↕ (có cách dòng giữa các đoạn) ⇄ ≡ (liền, không cách dòng) trên Popup; chuột phải nút ⧉ hoặc ⇄ để chọn kiểu cho riêng 1 lần. Thay thế khi đang ghim thì cửa sổ vẫn ở lại đúng chỗ.",
                 "Khi đang ghim vẫn hiện icon dịch nhanh lúc bôi đen; cửa sổ tự giới hạn chiều cao để không tràn khỏi màn hình. Bỏ ghim thì mọi thứ trở lại như cũ."
             }),
         new ChangelogEntry(

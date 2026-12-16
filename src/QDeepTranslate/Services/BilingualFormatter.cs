@@ -77,6 +77,26 @@ public static class BilingualFormatter
         return string.Join(NL, firstParas) + NL + NL + string.Join(NL, secondParas);
     }
 
+    public const string LayoutSpaced = "Spaced";
+    public const string LayoutCompact = "Compact";
+
+    public static bool IsCompact(string? layout) =>
+        string.Equals(layout?.Trim(), LayoutCompact, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Removes empty lines so paragraphs follow each other directly (line breaks are kept).</summary>
+    public static string RemoveBlankLines(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n')
+            .Split('\n')
+            .Where(l => l.Trim().Length > 0);
+        return string.Join(NL, lines);
+    }
+
+    /// <summary>Applies the chosen copy/replace layout to a text.</summary>
+    public static string ApplyLayout(string text, string? layout) =>
+        IsCompact(layout) ? RemoveBlankLines(text) : text;
+
     private static List<string> SplitParagraphs(string text) =>
         text.Replace("\r\n", "\n").Replace('\r', '\n')
             .Split('\n')

@@ -58,6 +58,7 @@ public partial class TranslationPopupWindow : Window
         ClipboardCaptureService clipboard)
     {
         InitializeComponent();
+        AttachCopyLayoutMenus();
         _orchestrator = orchestrator;
         _settings = settings;
         _clipboard = clipboard;
@@ -855,6 +856,7 @@ public partial class TranslationPopupWindow : Window
             CmbWriteLang.Foreground = fg;
             BtnPin.Foreground = fg;
             BtnCopy.Foreground = fg;
+            BtnCopyLayout.Foreground = fg;
             BtnReplace.Foreground = fg;
             BtnCopyLayer1.Foreground = fg;
             BtnReplaceLayer1.Foreground = fg;
@@ -917,6 +919,7 @@ public partial class TranslationPopupWindow : Window
             CmbWriteLang.Foreground = fg;
             BtnPin.Foreground = fg;
             BtnCopy.Foreground = fg;
+            BtnCopyLayout.Foreground = fg;
             BtnReplace.Foreground = fg;
             BtnCopyLayer1.Foreground = fg;
             BtnReplaceLayer1.Foreground = fg;
@@ -928,6 +931,7 @@ public partial class TranslationPopupWindow : Window
             BtnSwapLang.Foreground = fg;
         }
 
+        UpdateCopyLayoutButton();
         bool exitOnClose = string.Equals(_settings.Current.CloseButtonAction, "ExitApp", StringComparison.OrdinalIgnoreCase);
         BtnClose.ToolTip = exitOnClose ? "Thoát hẳn ứng dụng" : "Ẩn về khay hệ thống (Esc)";
     }
@@ -1286,15 +1290,90 @@ public partial class TranslationPopupWindow : Window
         }
     }
 
-    private string GetLayer1CopyableText() =>
+    private string GetLayer1RawText() =>
         _lastResultSuccess && !string.IsNullOrWhiteSpace(_lastCleanResultText)
             ? _lastCleanResultText
             : TxtResult.Text;
 
-    private string GetLayer2CopyableText() =>
+    private string GetLayer2RawText() =>
         _lastLayer2Success && !string.IsNullOrWhiteSpace(_lastCleanLayer2Text)
             ? _lastCleanLayer2Text
             : TxtResultLayer2.Text;
+
+    // Copy / Replace use the layout chosen with the ↕ / ≡ button (or the right-click menu).
+    private string GetLayer1CopyableText(string? layout = null) =>
+        BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
+
+    private string GetLayer2CopyableText(string? layout = null) =>
+        BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
+
+    private string GetBothLayersCopyableText(string? layout = null)
+    {
+        string t1 = GetLayer1RawText();
+        string t2 = GetLayer2RawText();
+        bool ok1 = !string.IsNullOrWhiteSpace(t1) && !t1.StartsWith("⚠");
+        bool ok2 = !string.IsNullOrWhiteSpace(t2) && !t2.StartsWith("⚠");
+
+        string combined = (ok1, ok2) switch
+        {
+            (true, true) => $"{t1}{Environment.NewLine}{Environment.NewLine}{t2}",
+            (true, false) => t1,
+            (false, true) => t2,
+            _ => string.Empty
+        };
+        return BilingualFormatter.ApplyLayout(combined, layout ?? _settings.Current.CopyLayout);
+    }
+
+    private void BtnCopyLayout_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _settings.Current;
+        s.CopyLayout = BilingualFormatter.IsCompact(s.CopyLayout)
+            ? BilingualFormatter.LayoutSpaced
+            : BilingualFormatter.LayoutCompact;
+        _settings.Save(s);
+        UpdateCopyLayoutButton();
+    }
+
+    private void UpdateCopyLayoutButton()
+    {
+        bool compact = BilingualFormatter.IsCompact(_settings.Current.CopyLayout);
+        BtnCopyLayout.Content = compact ? "≡" : "↕";
+        BtnCopyLayout.ToolTip = compact
+            ? "Kiểu sao chép / thay thế: LIỀN (không cách dòng giữa các đoạn). Bấm để đổi sang CÓ cách dòng.\nMẹo: chuột phải nút ⧉ hoặc ⇄ để chọn kiểu cho 1 lần."
+            : "Kiểu sao chép / thay thế: CÓ cách dòng giữa các đoạn. Bấm để đổi sang LIỀN (không cách dòng).\nMẹo: chuột phải nút ⧉ hoặc ⇄ để chọn kiểu cho 1 lần.";
+    }
+
+    /// <summary>Right-click on any copy / replace button: choose "liền" or "cách dòng" for that one action.</summary>
+    private void AttachCopyLayoutMenus()
+    {
+        void Attach(System.Windows.Controls.Button btn, bool replace, Func<string?, string> getText, string glyph)
+        {
+            var menu = new ContextMenu();
+            foreach (var (label, layout) in new[]
+                     {
+                         (replace ? "Thay thế — liền (không cách dòng)" : "Sao chép — liền (không cách dòng)", BilingualFormatter.LayoutCompact),
+                         (replace ? "Thay thế — có cách dòng giữa các đoạn" : "Sao chép — có cách dòng giữa các đoạn", BilingualFormatter.LayoutSpaced)
+                     })
+            {
+                var item = new MenuItem { Header = label };
+                item.Click += async (_, _) =>
+                {
+                    if (replace) await ReplaceWithTextAsync(getText(layout));
+                    else await CopyTextWithFeedbackAsync(btn, getText(layout), glyph);
+                };
+                menu.Items.Add(item);
+            }
+            btn.ContextMenu = menu;
+        }
+
+        Attach(BtnCopy, false, l => GetLayer1CopyableText(l), "⧉");
+        Attach(BtnCopyLayer1, false, l => GetLayer1CopyableText(l), "⧉");
+        Attach(BtnCopyLayer2, false, l => GetLayer2CopyableText(l), "⧉");
+        Attach(BtnCopyBoth, false, l => GetBothLayersCopyableText(l), "⧉2");
+        Attach(BtnReplace, true, l => GetLayer1CopyableText(l), "⇄");
+        Attach(BtnReplaceLayer1, true, l => GetLayer1CopyableText(l), "⇄");
+        Attach(BtnReplaceLayer2, true, l => GetLayer2CopyableText(l), "⇄");
+    }
 
     private async Task CopyTextWithFeedbackAsync(System.Windows.Controls.Button btn, string text, string restoreGlyph)
     {
@@ -1311,9 +1390,18 @@ public partial class TranslationPopupWindow : Window
     {
         if (string.IsNullOrWhiteSpace(text) || text.StartsWith("⚠")) return;
 
-        Hide();
+        bool keepPinned = _isPinned;
+        Hide(); // gives focus back to the document so the paste lands there
         await Task.Delay(80);
         await _clipboard.ReplaceSelectionAsync(text);
+
+        if (keepPinned)
+        {
+            // Pinned: come back at the same place without stealing focus from the document.
+            ShowActivated = false;
+            Show();
+            ShowActivated = true;
+        }
     }
 
     private async void BtnCopy_Click(object sender, RoutedEventArgs e) =>
@@ -1325,23 +1413,8 @@ public partial class TranslationPopupWindow : Window
     private async void BtnCopyLayer2_Click(object sender, RoutedEventArgs e) =>
         await CopyTextWithFeedbackAsync(BtnCopyLayer2, GetLayer2CopyableText(), "⧉");
 
-    private async void BtnCopyBoth_Click(object sender, RoutedEventArgs e)
-    {
-        string t1 = GetLayer1CopyableText();
-        string t2 = GetLayer2CopyableText();
-        bool ok1 = !string.IsNullOrWhiteSpace(t1) && !t1.StartsWith("⚠");
-        bool ok2 = !string.IsNullOrWhiteSpace(t2) && !t2.StartsWith("⚠");
-
-        string combined = (ok1, ok2) switch
-        {
-            (true, true) => $"{t1}{Environment.NewLine}{Environment.NewLine}{t2}",
-            (true, false) => t1,
-            (false, true) => t2,
-            _ => string.Empty
-        };
-
-        await CopyTextWithFeedbackAsync(BtnCopyBoth, combined, "⧉2");
-    }
+    private async void BtnCopyBoth_Click(object sender, RoutedEventArgs e) =>
+        await CopyTextWithFeedbackAsync(BtnCopyBoth, GetBothLayersCopyableText(), "⧉2");
 
     private async void BtnReplace_Click(object sender, RoutedEventArgs e) =>
         await ReplaceWithTextAsync(GetLayer1CopyableText());
