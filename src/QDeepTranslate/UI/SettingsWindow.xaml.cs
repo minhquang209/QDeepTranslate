@@ -77,10 +77,11 @@ public partial class SettingsWindow : Window
         SelectComboByTag(CmbActiveEngine, s.ActiveEngine);
         SelectComboByTag(CmbAiProvider, s.AiProvider);
         var prio = s.EnginePriority ?? new List<string>();
-        var prioCombos = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4 };
+        var prioCombos = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4, CmbPriority5 };
         for (int i = 0; i < prioCombos.Length; i++)
             SelectComboByTag(prioCombos[i], i < prio.Count ? prio[i] ?? string.Empty : string.Empty);
-        SelectComboByTag(CmbBilingualDefault, BilingualFormatter.Normalize(s.BilingualMode));
+        SelectComboByTag(CmbBilingualLayer1, BilingualFormatter.Normalize(s.BilingualMode));
+        SelectComboByTag(CmbBilingualLayer2, BilingualFormatter.Normalize(s.BilingualModeLayer2));
 
         PwdGemini.Password = _settings.GetGeminiApiKey();
         TxtGeminiModel.Text = s.GeminiModel;
@@ -118,6 +119,7 @@ public partial class SettingsWindow : Window
         ChkEnableSecondLayer.IsChecked = s.EnableSecondTranslationLayer;
         SelectComboByTag(CmbSecondLayerLang, s.SecondLayerTargetLanguage);
         CmbSecondLayerLang.IsEnabled = s.EnableSecondTranslationLayer;
+        ChkLayer2AutoSwap.IsChecked = s.SecondLayerAutoSwap;
         _suppressLangRoutingPreview = false;
         UpdateLangRoutingPreview();
         TxtFontSize.Text = s.PopupFontSize.ToString("0.#");
@@ -200,6 +202,12 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void ChkLayer2AutoSwap_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_suppressLangRoutingPreview)
+            UpdateLangRoutingPreview();
+    }
+
     private void ChkEnableSecondLayer_Changed(object sender, RoutedEventArgs e)
     {
         if (CmbSecondLayerLang != null)
@@ -234,11 +242,12 @@ public partial class SettingsWindow : Window
         }
 
         string enL1 = LanguageDetector.ResolveTargetLanguage("Hello", p, s);
-        string enL2 = LanguageDetector.ResolveSecondTargetLanguage("Hello", enL1, l2);
+        bool swap = ChkLayer2AutoSwap?.IsChecked == true;
+        string enL2 = swap ? LanguageDetector.ResolveSecondTargetLanguage("Hello", enL1, l2) : l2;
         string viL1 = LanguageDetector.ResolveTargetLanguage("Tiếng Việt", p, s);
-        string viL2 = LanguageDetector.ResolveSecondTargetLanguage("Tiếng Việt", viL1, l2);
+        string viL2 = swap ? LanguageDetector.ResolveSecondTargetLanguage("Tiếng Việt", viL1, l2) : l2;
         string jaL1 = LanguageDetector.ResolveTargetLanguage("こんにちは", p, s);
-        string jaL2 = LanguageDetector.ResolveSecondTargetLanguage("こんにちは", jaL1, l2);
+        string jaL2 = swap ? LanguageDetector.ResolveSecondTargetLanguage("こんにちは", jaL1, l2) : l2;
 
         TxtLangRoutingPreview.Text =
             $"Ví dụ: EN → (1) {enL1.ToUpperInvariant()} · (2) {enL2.ToUpperInvariant()}   |   " +
@@ -272,16 +281,17 @@ public partial class SettingsWindow : Window
         }
         else
         {
-            Resources["WinBg"] = BrushFromRgb(248, 250, 252);
-            Resources["CardBg"] = System.Windows.Media.Brushes.White;
-            Resources["SubCardBg"] = BrushFromRgb(248, 250, 252);
-            Resources["BorderClr"] = BrushFromRgb(203, 213, 225);
-            Resources["SubBorderClr"] = BrushFromRgb(226, 232, 240);
-            Resources["TextPrimary"] = BrushFromRgb(15, 23, 42);
-            Resources["TextMuted"] = BrushFromRgb(71, 85, 105);
-            Resources["InputBg"] = System.Windows.Media.Brushes.White;
-            Resources["BtnBg"] = BrushFromRgb(241, 245, 249);
-            Resources["BtnFg"] = BrushFromRgb(15, 23, 42);
+            // High-contrast light: pure white surfaces, pure black text
+            Resources["WinBg"] = BrushFromRgb(255, 255, 255);
+            Resources["CardBg"] = BrushFromRgb(255, 255, 255);
+            Resources["SubCardBg"] = BrushFromRgb(245, 245, 245);
+            Resources["BorderClr"] = BrushFromRgb(110, 110, 110);
+            Resources["SubBorderClr"] = BrushFromRgb(170, 170, 170);
+            Resources["TextPrimary"] = BrushFromRgb(0, 0, 0);
+            Resources["TextMuted"] = BrushFromRgb(40, 40, 40);
+            Resources["InputBg"] = BrushFromRgb(255, 255, 255);
+            Resources["BtnBg"] = BrushFromRgb(232, 232, 232);
+            Resources["BtnFg"] = BrushFromRgb(0, 0, 0);
         }
     }
 
@@ -434,11 +444,14 @@ public partial class SettingsWindow : Window
         if (CmbAiProvider.SelectedItem is ComboBoxItem aiItem)
             s.AiProvider = aiItem.Tag?.ToString() ?? "Gemini";
 
-        s.EnginePriority = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4 }
+        s.EnginePriority = new[] { CmbPriority1, CmbPriority2, CmbPriority3, CmbPriority4, CmbPriority5 }
             .Select(c => (c.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty)
             .ToList();
-        if (CmbBilingualDefault.SelectedItem is ComboBoxItem biItem)
-            s.BilingualMode = BilingualFormatter.Normalize(biItem.Tag?.ToString());
+        if (CmbBilingualLayer1.SelectedItem is ComboBoxItem bi1)
+            s.BilingualMode = BilingualFormatter.Normalize(bi1.Tag?.ToString());
+        if (CmbBilingualLayer2.SelectedItem is ComboBoxItem bi2)
+            s.BilingualModeLayer2 = BilingualFormatter.Normalize(bi2.Tag?.ToString());
+        s.SecondLayerAutoSwap = ChkLayer2AutoSwap.IsChecked == true;
 
         _settings.SetApiKeys(s, null, PwdGemini.Password, PwdOpenAi.Password, PwdClaude.Password);
         s.ClaudeModel = string.IsNullOrWhiteSpace(CmbClaudeModel.Text) ? "claude-haiku-5-5" : CmbClaudeModel.Text.Trim();

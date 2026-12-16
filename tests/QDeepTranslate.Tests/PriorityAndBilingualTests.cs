@@ -35,6 +35,15 @@ public sealed class PriorityAndBilingualTests
         Assert.Equal(expected, BilingualFormatter.Format(src, tr, srcLang, tgtLang, mode));
     }
 
+    [Theory]
+    [InlineData("SRC/TGT", "こんにちは\r\nXin chào")]
+    [InlineData("TGT/SRC", "Xin chào\r\nこんにちは")]
+    public void Bilingual_SourceTargetModes_WorkForAnyLanguage(string mode, string expected)
+    {
+        Assert.Equal(expected, BilingualFormatter.Format("こんにちは", "Xin chào", "ja", "vi", mode));
+        Assert.Null(BilingualFormatter.ResolveTarget(mode, "en"));
+    }
+
     [Fact]
     public void Bilingual_FallsBackToBlocks_WhenParagraphCountsDiffer()
     {

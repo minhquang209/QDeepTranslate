@@ -2,13 +2,16 @@ namespace QDeepTranslate.Services;
 
 /// <summary>
 /// Builds bilingual (song ngữ) output: each paragraph in language A followed by the same paragraph in language B.
-/// Mode "EN/VI" puts English on top, "VI/EN" puts Vietnamese on top. "Off" disables it.
+/// Modes: "EN/VI" English on top, "VI/EN" Vietnamese on top,
+/// "SRC/TGT" source on top / translation below, "TGT/SRC" translation on top / source below, "Off" disabled.
 /// </summary>
 public static class BilingualFormatter
 {
     public const string Off = "Off";
     public const string EnVi = "EN/VI";
     public const string ViEn = "VI/EN";
+    public const string SrcTgt = "SRC/TGT";
+    public const string TgtSrc = "TGT/SRC";
 
     private const string NL = "\r\n";
 
@@ -16,6 +19,8 @@ public static class BilingualFormatter
     {
         if (string.Equals(mode?.Trim(), EnVi, StringComparison.OrdinalIgnoreCase)) return EnVi;
         if (string.Equals(mode?.Trim(), ViEn, StringComparison.OrdinalIgnoreCase)) return ViEn;
+        if (string.Equals(mode?.Trim(), SrcTgt, StringComparison.OrdinalIgnoreCase)) return SrcTgt;
+        if (string.Equals(mode?.Trim(), TgtSrc, StringComparison.OrdinalIgnoreCase)) return TgtSrc;
         return Off;
     }
 
@@ -31,7 +36,8 @@ public static class BilingualFormatter
     /// </summary>
     public static string? ResolveTarget(string? mode, string? detectedSourceLang)
     {
-        if (!IsOn(mode) || string.IsNullOrWhiteSpace(detectedSourceLang)) return null;
+        string m = Normalize(mode);
+        if ((m != EnVi && m != ViEn) || string.IsNullOrWhiteSpace(detectedSourceLang)) return null;
         var src = detectedSourceLang.Trim().ToLowerInvariant();
         if (src == "en") return "vi";
         if (src == "vi") return "en";
@@ -43,10 +49,17 @@ public static class BilingualFormatter
         if (!IsOn(mode) || string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(translation))
             return translation;
 
-        var (top, _) = GetLanguages(mode);
-        // The translation goes on top only when it is in the "top" language and the source is not.
-        bool translationFirst = string.Equals(targetLang, top, StringComparison.OrdinalIgnoreCase) &&
-                                !string.Equals(sourceLang, top, StringComparison.OrdinalIgnoreCase);
+        string m = Normalize(mode);
+        bool translationFirst;
+        if (m == SrcTgt) translationFirst = false;
+        else if (m == TgtSrc) translationFirst = true;
+        else
+        {
+            var (top, _) = GetLanguages(m);
+            // The translation goes on top only when it is in the "top" language and the source is not.
+            translationFirst = string.Equals(targetLang, top, StringComparison.OrdinalIgnoreCase) &&
+                               !string.Equals(sourceLang, top, StringComparison.OrdinalIgnoreCase);
+        }
 
         string first = translationFirst ? translation : source;
         string second = translationFirst ? source : translation;

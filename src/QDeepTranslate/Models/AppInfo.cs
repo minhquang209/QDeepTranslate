@@ -23,6 +23,17 @@ public static class AppInfo
     public static IReadOnlyList<ChangelogEntry> Changelog { get; } = new[]
     {
         new ChangelogEntry(
+            "v1.0.6",
+            "2026-12-16",
+            "Ưu tiên 5, nền sáng tương phản cao, Lớp 2 theo lựa chọn & Song ngữ riêng từng lớp",
+            new[]
+            {
+                "Thêm Ưu tiên 5 (mặc định Bing) trong thứ tự nguồn dịch.",
+                "Nền sáng chuyển sang trắng thuần + chữ đen thuần, viền đậm hơn, bỏ hiệu ứng chữ mờ trên Popup.",
+                "Lớp 2 luôn dịch đúng ngôn ngữ đã chọn, không tự đảo khi trùng (có thể bật lại trong Cài đặt).",
+                "Song ngữ tách riêng cho Lớp 1 và Lớp 2 (Tắt / EN-VI / VI-EN / Gốc-Dịch / Dịch-Gốc), chọn mặc định trong Cài đặt hoặc đổi nhanh trên Popup."
+            }),
+        new ChangelogEntry(
             "v1.0.5",
             "2026-12-16",
             "Nền tối tương phản cao & thông tin tác giả mới",

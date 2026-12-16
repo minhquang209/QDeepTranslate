@@ -13,16 +13,16 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
     <Window.Resources>
-        <SolidColorBrush x:Key="WinBg" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="WinBg" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="SubCardBg" Color="#F8FAFC"/>
-        <SolidColorBrush x:Key="BorderClr" Color="#CBD5E1"/>
-        <SolidColorBrush x:Key="SubBorderClr" Color="#E2E8F0"/>
-        <SolidColorBrush x:Key="TextPrimary" Color="#0F172A"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#475569"/>
+        <SolidColorBrush x:Key="SubCardBg" Color="#F5F5F5"/>
+        <SolidColorBrush x:Key="BorderClr" Color="#6E6E6E"/>
+        <SolidColorBrush x:Key="SubBorderClr" Color="#AAAAAA"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#000000"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#282828"/>
         <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="BtnBg" Color="#F1F5F9"/>
-        <SolidColorBrush x:Key="BtnFg" Color="#0F172A"/>
+        <SolidColorBrush x:Key="BtnBg" Color="#E8E8E8"/>
+        <SolidColorBrush x:Key="BtnFg" Color="#000000"/>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -296,7 +296,7 @@
 
                         <GroupBox Header="Thứ tự ưu tiên nguồn dịch (khi chọn 'Theo thứ tự ưu tiên')" Padding="8" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="App thử Ưu tiên 1 trước; nếu lỗi, quá thời gian hoặc chưa nhập API Key thì tự chuyển sang Ưu tiên 2, 3, 4. Google luôn được thử cuối cùng làm dự phòng. Viết lại câu (Alt+W) và AI Vision OCR cũng đi theo thứ tự các AI (Claude/Gemini/OpenAI) trong danh sách này."
+                                <TextBlock Text="App thử Ưu tiên 1 trước; nếu lỗi, quá thời gian hoặc chưa nhập API Key thì tự chuyển sang Ưu tiên 2, 3, 4, 5. Google luôn được thử cuối cùng làm dự phòng. Viết lại câu (Alt+W) và AI Vision OCR cũng đi theo thứ tự các AI (Claude/Gemini/OpenAI) trong danh sách này."
                                            FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -308,8 +308,9 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="30"/>
                                         <RowDefinition Height="30"/>
+                                        <RowDefinition Height="30"/>
                                     </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Ưu tiên 1:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Ưu tiên 1:" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                     <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbPriority1" Height="24" Margin="0,0,10,0">
                                         <ComboBoxItem Content="(Không dùng)" Tag=""/>
                                         <ComboBoxItem Content="Claude" Tag="Claude"/>
@@ -345,15 +346,16 @@
                                         <ComboBoxItem Content="Google" Tag="Google"/>
                                         <ComboBoxItem Content="Bing" Tag="Bing"/>
                                     </ComboBox>
-                                </Grid>
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                    <TextBlock Text="Song ngữ mặc định:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <ComboBox x:Name="CmbBilingualDefault" Width="140" Height="24">
-                                        <ComboBoxItem Content="Tắt" Tag="Off"/>
-                                        <ComboBoxItem Content="EN/VI (Anh trên, Việt dưới)" Tag="EN/VI"/>
-                                        <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Ưu tiên 5:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CmbPriority5" Height="24" Margin="0,0,10,0">
+                                        <ComboBoxItem Content="(Không dùng)" Tag=""/>
+                                        <ComboBoxItem Content="Claude" Tag="Claude"/>
+                                        <ComboBoxItem Content="Gemini" Tag="Gemini"/>
+                                        <ComboBoxItem Content="OpenAI" Tag="OpenAI"/>
+                                        <ComboBoxItem Content="Google" Tag="Google"/>
+                                        <ComboBoxItem Content="Bing" Tag="Bing"/>
                                     </ComboBox>
-                                </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </GroupBox>
 
@@ -557,6 +559,17 @@
                                     </ComboBox>
                                 </StackPanel>
 
+                                <StackPanel Orientation="Horizontal" Margin="52,6,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Song ngữ Lớp 1:" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+                                    <ComboBox x:Name="CmbBilingualLayer1" Width="210" Height="24">
+                                        <ComboBoxItem Content="Tắt (đơn ngữ)" Tag="Off"/>
+                                        <ComboBoxItem Content="EN/VI (Anh trên, Việt dưới)" Tag="EN/VI"/>
+                                        <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
+                                        <ComboBoxItem Content="Gốc trên, Dịch dưới" Tag="SRC/TGT"/>
+                                        <ComboBoxItem Content="Dịch trên, Gốc dưới" Tag="TGT/SRC"/>
+                                    </ComboBox>
+                                </StackPanel>
+
                                 <CheckBox x:Name="ChkEnableSecondLayer"
                                           Content="Bật Lớp 2 (dịch song song 2 ngôn ngữ)"
                                           FontWeight="SemiBold"
@@ -572,7 +585,19 @@
                                         <ComboBoxItem Content="VI" Tag="vi"/>
                                         <ComboBoxItem Content="ZH" Tag="zh"/>
                                     </ComboBox>
-                                    <TextBlock Text="(tự đảo nếu trùng nguồn hoặc Lớp 1)" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+                                    <CheckBox x:Name="ChkLayer2AutoSwap" Content="Tự đảo nếu trùng nguồn hoặc Lớp 1" FontSize="11" VerticalAlignment="Center"
+                                              Checked="ChkLayer2AutoSwap_Changed" Unchecked="ChkLayer2AutoSwap_Changed"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="22,0,0,7" VerticalAlignment="Center">
+                                    <TextBlock Text="Song ngữ Lớp 2:" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+                                    <ComboBox x:Name="CmbBilingualLayer2" Width="210" Height="24">
+                                        <ComboBoxItem Content="Tắt (đơn ngữ)" Tag="Off"/>
+                                        <ComboBoxItem Content="EN/VI (Anh trên, Việt dưới)" Tag="EN/VI"/>
+                                        <ComboBoxItem Content="VI/EN (Việt trên, Anh dưới)" Tag="VI/EN"/>
+                                        <ComboBoxItem Content="Gốc trên, Dịch dưới" Tag="SRC/TGT"/>
+                                        <ComboBoxItem Content="Dịch trên, Gốc dưới" Tag="TGT/SRC"/>
+                                    </ComboBox>
                                 </StackPanel>
 
                                 <Border Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="4" Padding="8,5">

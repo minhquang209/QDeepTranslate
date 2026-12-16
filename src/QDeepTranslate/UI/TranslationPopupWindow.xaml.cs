@@ -37,6 +37,7 @@ public partial class TranslationPopupWindow : Window
     private bool _manualLayer2LangOverride;
     private bool _showCleanWriteText;
     private TranslationResult? _lastLayer1Result;
+    private TranslationResult? _lastLayer2Result;
     private bool _isTemporaryWheelZoomed;
     private double _sessionFontSize = ResponsiveTypography.DefaultBaseFontSize;
     private PhysicalPoint _anchorPoint;
@@ -89,13 +90,14 @@ public partial class TranslationPopupWindow : Window
                 _settings.Current.PrimaryTargetLanguage,
                 _settings.Current.SecondaryTargetLanguage);
         _currentTargetLang = ApplyBilingualTarget(_currentTargetLang);
-        _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
+        _currentLayer2TargetLang = ResolveLayer2Target(
             _currentSourceText,
             _currentTargetLang,
             _settings.Current.SecondLayerTargetLanguage);
 
         ApplyThemeAndFonts();
         SetBilingualCombo(_settings.Current.BilingualMode);
+        SelectComboItemByTag(CmbBilingualLayer2, BilingualFormatter.Normalize(_settings.Current.BilingualModeLayer2));
         SetTargetLangCombo(_currentTargetLang);
         SetLayer2TargetLangCombo(_currentLayer2TargetLang);
         UpdateModeUi();
@@ -202,7 +204,7 @@ public partial class TranslationPopupWindow : Window
 
         if (canTriggerLayer2)
         {
-            _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
+            _currentLayer2TargetLang = ResolveLayer2Target(
                 sourceText,
                 _currentTargetLang,
                 _settings.Current.SecondLayerTargetLanguage);
@@ -212,6 +214,7 @@ public partial class TranslationPopupWindow : Window
 
         ApplyThemeAndFonts();
         SetBilingualCombo(_settings.Current.BilingualMode);
+        SelectComboItemByTag(CmbBilingualLayer2, BilingualFormatter.Normalize(_settings.Current.BilingualModeLayer2));
         SetTargetLangCombo(_currentTargetLang);
         if (canTriggerLayer2)
             SetLayer2TargetLangCombo(_currentLayer2TargetLang);
@@ -681,10 +684,13 @@ public partial class TranslationPopupWindow : Window
         TxtResultLayer2.Visibility = Visibility.Visible;
         _lastLayer2Success = res.Success;
 
+        _lastLayer2Result = res;
+
         if (res.Success)
         {
-            _lastCleanLayer2Text = res.TranslatedText;
-            TxtResultLayer2.Text = res.TranslatedText;
+            string display = FormatBilingual(res, _settings.Current.BilingualModeLayer2);
+            _lastCleanLayer2Text = display;
+            TxtResultLayer2.Text = display;
         }
         else
         {
@@ -717,10 +723,10 @@ public partial class TranslationPopupWindow : Window
         bool dark = string.Equals(_settings.Current.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
 
         var removedBg = dark ? BrushFromRgb(110, 0, 0) : BrushFromRgb(254, 226, 226);
-        var removedFg = dark ? BrushFromRgb(255, 200, 200) : BrushFromRgb(185, 28, 28);
+        var removedFg = dark ? BrushFromRgb(255, 200, 200) : BrushFromRgb(160, 0, 0);
         var addedBg = dark ? BrushFromRgb(0, 80, 25) : BrushFromRgb(220, 252, 231);
-        var addedFg = dark ? BrushFromRgb(190, 255, 200) : BrushFromRgb(21, 128, 61);
-        var normalFg = dark ? BrushFromRgb(255, 255, 255) : BrushFromRgb(15, 23, 42);
+        var addedFg = dark ? BrushFromRgb(190, 255, 200) : BrushFromRgb(0, 95, 30);
+        var normalFg = dark ? BrushFromRgb(255, 255, 255) : BrushFromRgb(0, 0, 0);
 
         var segments = TextDiffService.ComputeDiff(_currentSourceText, _lastCleanResultText);
         for (int i = 0; i < segments.Count; i++)
@@ -815,6 +821,9 @@ public partial class TranslationPopupWindow : Window
             CmbBilingual.Background = BrushFromRgb(15, 15, 15);
             CmbBilingual.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbBilingual.Foreground = fg;
+            CmbBilingualLayer2.Background = BrushFromRgb(15, 15, 15);
+            CmbBilingualLayer2.BorderBrush = BrushFromRgb(150, 150, 150);
+            CmbBilingualLayer2.Foreground = fg;
             CmbWriteLang.Background = BrushFromRgb(15, 15, 15);
             CmbWriteLang.BorderBrush = BrushFromRgb(150, 150, 150);
             CmbWriteLang.Foreground = fg;
@@ -833,49 +842,52 @@ public partial class TranslationPopupWindow : Window
         else
         {
             RootCard.Background = System.Windows.Media.Brushes.White;
-            RootCard.BorderBrush = BrushFromRgb(203, 213, 225);
-            HeaderBorder.Background = BrushFromRgb(248, 250, 252);
-            HeaderBorder.BorderBrush = BrushFromRgb(226, 232, 240);
-            RewriteBarBorder.Background = BrushFromRgb(241, 245, 249);
-            RewriteBarBorder.BorderBrush = BrushFromRgb(226, 232, 240);
-            SourceResultSplitter.BorderBrush = BrushFromRgb(226, 232, 240);
-            SourceResultSplitter.Foreground = BrushFromRgb(203, 213, 225);
-            Layer2Splitter.BorderBrush = BrushFromRgb(226, 232, 240);
-            Layer2Splitter.Foreground = BrushFromRgb(203, 213, 225);
-            GlossaryStripBorder.Background = BrushFromRgb(241, 245, 249);
-            GlossaryStripBorder.BorderBrush = BrushFromRgb(226, 232, 240);
+            RootCard.BorderBrush = BrushFromRgb(110, 110, 110);
+            HeaderBorder.Background = BrushFromRgb(242, 242, 242);
+            HeaderBorder.BorderBrush = BrushFromRgb(170, 170, 170);
+            RewriteBarBorder.Background = BrushFromRgb(242, 242, 242);
+            RewriteBarBorder.BorderBrush = BrushFromRgb(170, 170, 170);
+            SourceResultSplitter.BorderBrush = BrushFromRgb(170, 170, 170);
+            SourceResultSplitter.Foreground = BrushFromRgb(120, 120, 120);
+            Layer2Splitter.BorderBrush = BrushFromRgb(170, 170, 170);
+            Layer2Splitter.Foreground = BrushFromRgb(120, 120, 120);
+            GlossaryStripBorder.Background = BrushFromRgb(242, 242, 242);
+            GlossaryStripBorder.BorderBrush = BrushFromRgb(170, 170, 170);
 
-            var fg = BrushFromRgb(15, 23, 42);
-            var mutedFg = BrushFromRgb(71, 85, 105);
+            var fg = BrushFromRgb(0, 0, 0);
+            var mutedFg = BrushFromRgb(40, 40, 40);
             TxtResult.Foreground = fg;
             TxtResult.CaretBrush = fg;
             TxtResultLayer2.Foreground = fg;
             TxtResultLayer2.CaretBrush = fg;
             TxtDiffResult.Foreground = fg;
-            TxtLoading.Foreground = BrushFromRgb(100, 116, 139);
-            TxtLoadingLayer2.Foreground = BrushFromRgb(100, 116, 139);
+            TxtLoading.Foreground = BrushFromRgb(60, 60, 60);
+            TxtLoadingLayer2.Foreground = BrushFromRgb(60, 60, 60);
             TxtLayer1Prefix.Foreground = mutedFg;
             TxtLayer2Prefix.Foreground = mutedFg;
             TxtGlossaryHeader.Foreground = mutedFg;
-            TxtSourcePreview.Foreground = mutedFg;
+            TxtSourcePreview.Foreground = BrushFromRgb(25, 25, 25);
             TxtSourcePreview.CaretBrush = fg;
             TxtSourceLangBadge.Foreground = fg;
-            Resources["GlossaryChipBg"] = BrushFromRgb(226, 232, 240);
-            Resources["GlossaryChipFg"] = BrushFromRgb(30, 41, 59);
-            CmbBilingual.Background = BrushFromRgb(241, 245, 249);
-            CmbBilingual.BorderBrush = BrushFromRgb(203, 213, 225);
+            Resources["GlossaryChipBg"] = BrushFromRgb(225, 225, 225);
+            Resources["GlossaryChipFg"] = BrushFromRgb(0, 0, 0);
+            CmbBilingual.Background = BrushFromRgb(255, 255, 255);
+            CmbBilingual.BorderBrush = BrushFromRgb(110, 110, 110);
             CmbBilingual.Foreground = fg;
-            CmbTargetLang.Background = BrushFromRgb(241, 245, 249);
-            CmbTargetLang.BorderBrush = BrushFromRgb(203, 213, 225);
+            CmbBilingualLayer2.Background = BrushFromRgb(255, 255, 255);
+            CmbBilingualLayer2.BorderBrush = BrushFromRgb(110, 110, 110);
+            CmbBilingualLayer2.Foreground = fg;
+            CmbTargetLang.Background = BrushFromRgb(255, 255, 255);
+            CmbTargetLang.BorderBrush = BrushFromRgb(110, 110, 110);
             CmbTargetLang.Foreground = fg;
-            CmbLayer1TargetLang.Background = BrushFromRgb(241, 245, 249);
-            CmbLayer1TargetLang.BorderBrush = BrushFromRgb(203, 213, 225);
+            CmbLayer1TargetLang.Background = BrushFromRgb(255, 255, 255);
+            CmbLayer1TargetLang.BorderBrush = BrushFromRgb(110, 110, 110);
             CmbLayer1TargetLang.Foreground = fg;
-            CmbLayer2TargetLang.Background = BrushFromRgb(241, 245, 249);
-            CmbLayer2TargetLang.BorderBrush = BrushFromRgb(203, 213, 225);
+            CmbLayer2TargetLang.Background = BrushFromRgb(255, 255, 255);
+            CmbLayer2TargetLang.BorderBrush = BrushFromRgb(110, 110, 110);
             CmbLayer2TargetLang.Foreground = fg;
-            CmbWriteLang.Background = System.Windows.Media.Brushes.White;
-            CmbWriteLang.BorderBrush = BrushFromRgb(203, 213, 225);
+            CmbWriteLang.Background = BrushFromRgb(255, 255, 255);
+            CmbWriteLang.BorderBrush = BrushFromRgb(110, 110, 110);
             CmbWriteLang.Foreground = fg;
             BtnPin.Foreground = fg;
             BtnCopy.Foreground = fg;
@@ -901,7 +913,7 @@ public partial class TranslationPopupWindow : Window
         var writeActiveBg = BrushFromRgb(5, 150, 105);
         var activeFg = System.Windows.Media.Brushes.White;
         var idleBg = System.Windows.Media.Brushes.Transparent;
-        var idleFg = dark ? BrushFromRgb(235, 235, 235) : BrushFromRgb(71, 85, 105);
+        var idleFg = dark ? BrushFromRgb(235, 235, 235) : BrushFromRgb(25, 25, 25);
 
         var buttons = new[] { BtnPriority, BtnGoogle, BtnBing, BtnAI, BtnWrite };
         foreach (var btn in buttons)
@@ -1000,9 +1012,36 @@ public partial class TranslationPopupWindow : Window
         return forced ?? currentTarget;
     }
 
-    private string FormatBilingualIfEnabled(TranslationResult res)
+    private string FormatBilingualIfEnabled(TranslationResult res) =>
+        FormatBilingual(res, _settings.Current.BilingualMode);
+
+    /// <summary>Layer 2 target: the language chosen by the user, unless auto-swap is enabled in Settings.</summary>
+    private string ResolveLayer2Target(string text, string layer1Target, string configuredSecondTarget)
     {
-        string mode = _settings.Current.BilingualMode;
+        if (_settings.Current.SecondLayerAutoSwap)
+            return LanguageDetector.ResolveSecondTargetLanguage(text, layer1Target, configuredSecondTarget);
+        return string.IsNullOrWhiteSpace(configuredSecondTarget) ? "ja" : configuredSecondTarget.Trim().ToLowerInvariant();
+    }
+
+    private async void CmbBilingualLayer2_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressComboEvent) return;
+        if (CmbBilingualLayer2.SelectedItem is not ComboBoxItem item || item.Tag is not string mode) return;
+
+        var s = _settings.Current;
+        s.BilingualModeLayer2 = BilingualFormatter.Normalize(mode);
+        _settings.Save(s);
+
+        if (_lastLayer2Result != null && IsSecondLayerActive)
+        {
+            ApplyLayer2Result(_lastLayer2Result);
+            RepositionAfterContentUpdate();
+        }
+        await Task.CompletedTask;
+    }
+
+    private string FormatBilingual(TranslationResult res, string? mode)
+    {
         if (_isWriteMode || !BilingualFormatter.IsOn(mode))
             return res.TranslatedText;
 
@@ -1142,7 +1181,7 @@ public partial class TranslationPopupWindow : Window
             SetTargetLangCombo(_currentTargetLang);
             if (!_manualLayer2LangOverride)
             {
-                _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
+                _currentLayer2TargetLang = ResolveLayer2Target(
                     _currentSourceText,
                     _currentTargetLang,
                     _settings.Current.SecondLayerTargetLanguage);
@@ -1173,7 +1212,7 @@ public partial class TranslationPopupWindow : Window
         SetTargetLangCombo(_currentTargetLang);
         if (!_manualLayer2LangOverride)
         {
-            _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
+            _currentLayer2TargetLang = ResolveLayer2Target(
                 _currentSourceText,
                 _currentTargetLang,
                 _settings.Current.SecondLayerTargetLanguage);
@@ -1505,7 +1544,7 @@ public partial class TranslationPopupWindow : Window
                 }
                 if (!_manualLayer2LangOverride)
                 {
-                    _currentLayer2TargetLang = LanguageDetector.ResolveSecondTargetLanguage(
+                    _currentLayer2TargetLang = ResolveLayer2Target(
                         _currentSourceText,
                         _currentTargetLang,
                         _settings.Current.SecondLayerTargetLanguage);

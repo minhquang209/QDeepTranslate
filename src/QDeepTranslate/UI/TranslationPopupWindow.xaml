@@ -222,26 +222,28 @@
                     <!-- Bilingual (Song ngữ) -->
                     <StackPanel x:Name="BilingualPanel" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"
                                 ToolTip="Song ngữ: hiện mỗi đoạn bằng 2 ngôn ngữ (ngôn ngữ đứng trước nằm trên). Sao chép / Thay thế sẽ lấy cả bản song ngữ.">
-                        <TextBlock Text="Song ngữ" FontSize="10.5" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,3,0"/>
+                        <TextBlock Text="Song ngữ" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,3,0"/>
                         <ComboBox x:Name="CmbBilingual"
                                   Style="{StaticResource CompactComboStyle}"
-                                  Width="62"
+                                  Width="78"
                                   Height="22"
                                   FontSize="11"
                                   FontWeight="SemiBold"
-                                  Background="#F1F5F9"
-                                  BorderBrush="#CBD5E1"
-                                  Foreground="#0F172A"
+                                  Background="#FFFFFF"
+                                  BorderBrush="#6E6E6E"
+                                  Foreground="#000000"
                                   SelectionChanged="CmbBilingual_SelectionChanged">
                             <ComboBoxItem Content="Tắt" Tag="Off"/>
                             <ComboBoxItem Content="EN/VI" Tag="EN/VI"/>
                             <ComboBoxItem Content="VI/EN" Tag="VI/EN"/>
+                            <ComboBoxItem Content="Gốc/Dịch" Tag="SRC/TGT"/>
+                            <ComboBoxItem Content="Dịch/Gốc" Tag="TGT/SRC"/>
                         </ComboBox>
                     </StackPanel>
 
                     <!-- Language Controls -->
                     <StackPanel x:Name="LanguageControlsPanel" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0">
-                        <TextBlock x:Name="TxtSourceLangBadge" Text="Auto" FontSize="11" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,3,0"/>
+                        <TextBlock x:Name="TxtSourceLangBadge" Text="Auto" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,3,0"/>
                         <Button x:Name="BtnSwapLang" Content="→" ToolTip="Đảo chiều ngôn ngữ đích" Style="{StaticResource ActionBtnStyle}" Width="18" Height="20" Click="BtnSwapLang_Click"/>
                         <ComboBox x:Name="CmbTargetLang"
                                   Style="{StaticResource CompactComboStyle}"
@@ -249,9 +251,9 @@
                                   Height="22"
                                   FontSize="11"
                                   FontWeight="SemiBold"
-                                  Background="#F1F5F9"
-                                  BorderBrush="#CBD5E1"
-                                  Foreground="#0F172A"
+                                  Background="#FFFFFF"
+                                  BorderBrush="#6E6E6E"
+                                  Foreground="#000000"
                                   SelectionChanged="CmbTargetLang_SelectionChanged">
                             <ComboBoxItem Content="VI" Tag="vi"/>
                             <ComboBoxItem Content="EN" Tag="en"/>
@@ -383,7 +385,6 @@
                                    Text="Lớp 1:"
                                    FontSize="10.5"
                                    FontWeight="SemiBold"
-                                   Opacity="0.75"
                                    VerticalAlignment="Center"
                                    Margin="0,0,5,0"/>
                         <ComboBox x:Name="CmbLayer1TargetLang"
@@ -392,9 +393,9 @@
                                   Height="20"
                                   FontSize="10.5"
                                   FontWeight="SemiBold"
-                                  Background="#F1F5F9"
-                                  BorderBrush="#CBD5E1"
-                                  Foreground="#0F172A"
+                                  Background="#FFFFFF"
+                                  BorderBrush="#6E6E6E"
+                                  Foreground="#000000"
                                   SelectionChanged="CmbLayer1TargetLang_SelectionChanged">
                             <ComboBoxItem Content="VI" Tag="vi"/>
                             <ComboBoxItem Content="EN" Tag="en"/>
@@ -427,7 +428,6 @@
                            Text="Đang xử lý..."
                            FontSize="12.5"
                            FontStyle="Italic"
-                           Opacity="0.65"
                            Visibility="Collapsed"/>
 
                 <TextBox x:Name="TxtResult"
@@ -531,7 +531,6 @@
                                    Text="Lớp 2:"
                                    FontSize="10.5"
                                    FontWeight="SemiBold"
-                                   Opacity="0.75"
                                    VerticalAlignment="Center"
                                    Margin="0,0,5,0"/>
                         <ComboBox x:Name="CmbLayer2TargetLang"
@@ -540,14 +539,32 @@
                                   Height="20"
                                   FontSize="10.5"
                                   FontWeight="SemiBold"
-                                  Background="#F1F5F9"
-                                  BorderBrush="#CBD5E1"
-                                  Foreground="#0F172A"
+                                  Background="#FFFFFF"
+                                  BorderBrush="#6E6E6E"
+                                  Foreground="#000000"
                                   SelectionChanged="CmbLayer2TargetLang_SelectionChanged">
                             <ComboBoxItem Content="VI" Tag="vi"/>
                             <ComboBoxItem Content="EN" Tag="en"/>
                             <ComboBoxItem Content="JA" Tag="ja"/>
                             <ComboBoxItem Content="ZH" Tag="zh"/>
+                        </ComboBox>
+                        <TextBlock Text="Song ngữ" FontSize="10.5" VerticalAlignment="Center" Margin="8,0,3,0"/>
+                        <ComboBox x:Name="CmbBilingualLayer2"
+                                  Style="{StaticResource CompactComboStyle}"
+                                  Width="78"
+                                  Height="20"
+                                  FontSize="10.5"
+                                  FontWeight="SemiBold"
+                                  Background="#FFFFFF"
+                                  BorderBrush="#6E6E6E"
+                                  Foreground="#000000"
+                                  ToolTip="Song ngữ cho Lớp 2 (riêng với Lớp 1)"
+                                  SelectionChanged="CmbBilingualLayer2_SelectionChanged">
+                            <ComboBoxItem Content="Tắt" Tag="Off"/>
+                            <ComboBoxItem Content="Gốc/Dịch" Tag="SRC/TGT"/>
+                            <ComboBoxItem Content="Dịch/Gốc" Tag="TGT/SRC"/>
+                            <ComboBoxItem Content="EN/VI" Tag="EN/VI"/>
+                            <ComboBoxItem Content="VI/EN" Tag="VI/EN"/>
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -583,7 +600,6 @@
                            Text="Đang dịch lớp 2..."
                            FontSize="12.5"
                            FontStyle="Italic"
-                           Opacity="0.65"
                            Visibility="Collapsed"/>
 
                 <TextBox x:Name="TxtResultLayer2"
@@ -608,7 +624,7 @@
                     Padding="10,6"
                     Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock x:Name="TxtGlossaryHeader" Text="Thuật ngữ đối chiếu:" FontSize="10.5" FontWeight="SemiBold" Opacity="0.75" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="TxtGlossaryHeader" Text="Thuật ngữ đối chiếu:" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,3"/>
                     <ItemsControl x:Name="GlossaryItemsControl">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
