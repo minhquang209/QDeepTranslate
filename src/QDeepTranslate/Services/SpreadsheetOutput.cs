@@ -71,15 +71,27 @@ public static class SpreadsheetOutput
         SpreadsheetText.Build(BuildGrid(res, mode));
 
     /// <summary>Same grid as an HTML table (CF_HTML) — what web spreadsheets need to keep line breaks inside a cell.</summary>
-    public static string BuildClipboardHtml(TranslationResult res, string? mode) =>
-        SpreadsheetText.ToClipboardHtml(SpreadsheetText.BuildHtmlTable(BuildGrid(res, mode)));
+    /// <param name="sourceHtml">HTML copied from the web spreadsheet — used to rebuild its merged cells.</param>
+    public static string BuildClipboardHtml(TranslationResult res, string? mode, string? sourceHtml = null) =>
+        SpreadsheetText.ToClipboardHtml(TableHtml(BuildGrid(res, mode), sourceHtml));
+
+    /// <summary>Plain table, or — when the copied HTML shows merged cells — a table with the same merges.</summary>
+    private static string TableHtml(string[][] grid, string? sourceHtml)
+    {
+        int rows = grid.Length;
+        int cols = rows == 0 ? 0 : grid.Max(r => r.Length);
+        var layout = SpreadsheetText.ParseTableLayout(sourceHtml, rows, cols);
+        return layout != null
+            ? SpreadsheetText.BuildHtmlTable(grid, layout)
+            : SpreadsheetText.BuildHtmlTable(grid);
+    }
 
     /// <summary>Layer 1 and Layer 2 together in each cell (Layer 2 on the line below).</summary>
     public static string BuildClipboardBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2) =>
         SpreadsheetText.Build(BuildGridBoth(layer1, mode1, layer2, mode2));
 
-    public static string BuildClipboardBothHtml(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2) =>
-        SpreadsheetText.ToClipboardHtml(SpreadsheetText.BuildHtmlTable(BuildGridBoth(layer1, mode1, layer2, mode2)));
+    public static string BuildClipboardBothHtml(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2, string? sourceHtml = null) =>
+        SpreadsheetText.ToClipboardHtml(TableHtml(BuildGridBoth(layer1, mode1, layer2, mode2), sourceHtml));
 
     private static string[][] BuildGridBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2)
     {

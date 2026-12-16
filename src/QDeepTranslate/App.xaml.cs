@@ -267,7 +267,8 @@ public partial class App : Wpf.Application
         // Excel in front: remember the exact cells so the result can be written back cell by cell
         var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
         bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
-        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection,
+            sourceHtml: _clipboard.LastCapturedHtml);
     }
 
     private async Task HandleTranslateHotkeyAsync()
@@ -282,7 +283,8 @@ public partial class App : Wpf.Application
         // Excel in front: remember the exact cells so the result can be written back cell by cell
         var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
         bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
-        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection);
+        await _popup.ShowAndTranslateAsync(text, pt, fromSpreadsheet: fromSheet, excelSelection: excelSelection,
+            sourceHtml: _clipboard.LastCapturedHtml);
     }
 
     private async Task HandleRewriteHotkeyAsync()
@@ -304,6 +306,7 @@ public partial class App : Wpf.Application
         if (string.IsNullOrWhiteSpace(text)) return;
         var excelSelection = ExcelComBridge.IsExcelForeground() ? ExcelComBridge.CaptureSelection() : null;
         bool fromSheet = _clipboard.LastCaptureWasSpreadsheet || excelSelection != null;
+        string? sourceHtml = _clipboard.LastCapturedHtml;
         var s = _settings!.Current;
 
         var res = fromSheet
@@ -326,7 +329,7 @@ public partial class App : Wpf.Application
                 // Spreadsheet (Excel / Google Sheets / Excel for the web): every value goes back into its own cell;
                 // the HTML table keeps line breaks inside the cell in web spreadsheets.
                 output = SpreadsheetOutput.BuildClipboard(res, s.BilingualMode);
-                html = SpreadsheetOutput.BuildClipboardHtml(res, s.BilingualMode);
+                html = SpreadsheetOutput.BuildClipboardHtml(res, s.BilingualMode, sourceHtml);
             }
             else
             {

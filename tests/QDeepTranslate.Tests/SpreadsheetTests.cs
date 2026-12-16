@@ -60,6 +60,25 @@ public sealed class SpreadsheetTests
     }
 
     [Fact]
+    public void ClipboardHtml_RebuildsMergedCellsFromCopiedWebTable()
+    {
+        string source = "<google-sheets-html-origin><table><tbody>" +
+            "<tr><td colspan=\"2\" rowspan=\"1\">Header</td><td rowspan=\"2\">Side</td></tr>" +
+            "<tr><td>Fan</td><td>Pump</td></tr></tbody></table>";
+        var res = new TranslationResult
+        {
+            Success = true,
+            TargetLanguage = "vi",
+            SourceCells = new[] { new[] { "Header", "", "Side" }, new[] { "Fan", "Pump", "" } },
+            TranslatedCells = new[] { new[] { "Tiêu đề", "", "Bên" }, new[] { "Quạt", "Bơm", "" } }
+        };
+        string cf = SpreadsheetOutput.BuildClipboardHtml(res, "Off", source);
+        Assert.Contains("colspan=\"2\">Ti", cf);
+        Assert.Contains("rowspan=\"2\">B", cf);
+        Assert.Null(SpreadsheetText.ParseTableLayout("<table><tr><td>x</td></tr></table>", 2, 3));
+    }
+
+    [Fact]
     public void DetectsGoogleSheetsHtml_ButNotOrdinaryHtml()
     {
         Assert.True(SpreadsheetText.LooksLikeSpreadsheetHtml("<google-sheets-html-origin><table><tr><td>x</td></tr></table>"));

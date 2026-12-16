@@ -34,7 +34,24 @@ public sealed class ClipboardCaptureService
     /// <summary>True when the text last read/captured was copied from spreadsheet cells (Excel).</summary>
     public bool LastCaptureWasSpreadsheet { get; private set; }
 
-    private static bool ClipboardHasSpreadsheetCells()
+    /// <summary>HTML that came with the last spreadsheet copy (holds merged-cell colspan/rowspan for web sheets).</summary>
+    public string? LastCapturedHtml { get; private set; }
+
+    private static string? ReadClipboardHtml()
+    {
+        try
+        {
+            return Wpf.Clipboard.ContainsData(Wpf.DataFormats.Html)
+                ? Wpf.Clipboard.GetData(Wpf.DataFormats.Html) as string
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool ClipboardHasSpreadsheetCells(string? html)
     {
         try
         {
@@ -44,8 +61,7 @@ public sealed class ClipboardCaptureService
                 return true;
 
             // Web spreadsheets (Google Sheets, Excel for the web in SharePoint/OneDrive) copy an HTML table
-            if (Wpf.Clipboard.ContainsData(Wpf.DataFormats.Html) &&
-                Wpf.Clipboard.GetData(Wpf.DataFormats.Html) is string html)
+            if (html != null)
             {
                 if (QDeepTranslate.Services.SpreadsheetText.LooksLikeSpreadsheetHtml(html))
                     return true;
@@ -88,9 +104,12 @@ public sealed class ClipboardCaptureService
             await Task.Delay(initialWaitMs);
 
         LastCaptureWasSpreadsheet = false;
+        LastCapturedHtml = null;
         return await RunOnStaRetryAsync(() =>
         {
-            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells();
+            LastCapturedHtml = ReadClipboardHtml();
+            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells(LastCapturedHtml);
+            if (!LastCaptureWasSpreadsheet) LastCapturedHtml = null;
             return Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null;
         });
     }
@@ -120,12 +139,15 @@ public sealed class ClipboardCaptureService
         }
 
         LastCaptureWasSpreadsheet = false;
+        LastCapturedHtml = null;
         if (!seqChanged)
             return null;
 
         string? captured = await RunOnStaRetryAsync(() =>
         {
-            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells();
+            LastCapturedHtml = ReadClipboardHtml();
+            LastCaptureWasSpreadsheet = ClipboardHasSpreadsheetCells(LastCapturedHtml);
+            if (!LastCaptureWasSpreadsheet) LastCapturedHtml = null;
             return Wpf.Clipboard.ContainsText() ? Wpf.Clipboard.GetText() : null;
         });
 

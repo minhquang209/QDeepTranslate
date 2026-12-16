@@ -40,6 +40,7 @@ public partial class TranslationPopupWindow : Window
     private TranslationResult? _lastLayer2Result;
     private bool _isSpreadsheetSource; // source copied from Excel cells → translate & paste back cell by cell
     private ExcelSelectionRef? _excelSelection; // the Excel cells it came from (used when they include merged cells)
+    private string? _sourceSheetHtml;           // HTML copied from a web spreadsheet (merged-cell layout)
     private bool _isTemporaryWheelZoomed;
     private double _sessionFontSize = ResponsiveTypography.DefaultBaseFontSize;
     private PhysicalPoint _anchorPoint;
@@ -72,10 +73,12 @@ public partial class TranslationPopupWindow : Window
         string? explicitEngine = null,
         bool focusInput = false,
         bool fromSpreadsheet = false,
-        ExcelSelectionRef? excelSelection = null)
+        ExcelSelectionRef? excelSelection = null,
+        string? sourceHtml = null)
     {
         _isSpreadsheetSource = fromSpreadsheet && !string.IsNullOrWhiteSpace(sourceText);
         _excelSelection = _isSpreadsheetSource ? excelSelection : null;
+        _sourceSheetHtml = _isSpreadsheetSource ? sourceHtml : null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -147,6 +150,7 @@ public partial class TranslationPopupWindow : Window
     {
         _isSpreadsheetSource = false;
         _excelSelection = null;
+        _sourceSheetHtml = null;
         _isWriteMode = true;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _showCleanWriteText = false;
@@ -200,6 +204,7 @@ public partial class TranslationPopupWindow : Window
     {
         _isSpreadsheetSource = false;
         _excelSelection = null;
+        _sourceSheetHtml = null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _manualTargetLangOverride = false;
@@ -254,6 +259,7 @@ public partial class TranslationPopupWindow : Window
     {
         _isSpreadsheetSource = false;
         _excelSelection = null;
+        _sourceSheetHtml = null;
         _isWriteMode = false;
         _userDraggedWindow = _isPinned; // pinned: keep the window exactly where it is
         _activeLayer2Cts?.Cancel();
@@ -1340,14 +1346,14 @@ public partial class TranslationPopupWindow : Window
         Layer1HasCells
             ? WithHtmlTwin(
                 SpreadsheetOutput.BuildClipboard(_lastLayer1Result!, _settings.Current.BilingualMode),
-                SpreadsheetOutput.BuildClipboardHtml(_lastLayer1Result!, _settings.Current.BilingualMode))
+                SpreadsheetOutput.BuildClipboardHtml(_lastLayer1Result!, _settings.Current.BilingualMode, _sourceSheetHtml))
             : BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetLayer2CopyableText(string? layout = null) =>
         Layer2HasCells
             ? WithHtmlTwin(
                 SpreadsheetOutput.BuildClipboard(_lastLayer2Result!, _settings.Current.BilingualModeLayer2),
-                SpreadsheetOutput.BuildClipboardHtml(_lastLayer2Result!, _settings.Current.BilingualModeLayer2))
+                SpreadsheetOutput.BuildClipboardHtml(_lastLayer2Result!, _settings.Current.BilingualModeLayer2, _sourceSheetHtml))
             : BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetBothLayersCopyableText(string? layout = null)
@@ -1359,7 +1365,8 @@ public partial class TranslationPopupWindow : Window
                     _lastLayer2Result!, _settings.Current.BilingualModeLayer2),
                 SpreadsheetOutput.BuildClipboardBothHtml(
                     _lastLayer1Result!, _settings.Current.BilingualMode,
-                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2));
+                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2,
+                    _sourceSheetHtml));
 
         string t1 = GetLayer1RawText();
         string t2 = GetLayer2RawText();

@@ -29,7 +29,7 @@ public static class AppInfo
             new[]
             {
                 "Thay thế trong Excel nay luôn ghi thẳng vào từng ô (không qua clipboard) nên bản gốc + bản dịch chắc chắn nằm chung 1 ô, không nhảy thành 2 hàng; nhận diện Excel cả khi clipboard không báo là ô bảng tính.",
-                "Hỗ trợ bảng tính trên trình duyệt (Google Sheets, Excel Online qua SharePoint/OneDrive): Thay thế / Sao chép dán kèm dạng bảng HTML nên song ngữ vẫn nằm gọn trong 1 ô, đúng hàng đúng cột.",
+                "Hỗ trợ bảng tính trên trình duyệt (Google Sheets, Excel Online qua SharePoint/OneDrive): Thay thế / Sao chép dán kèm dạng bảng HTML nên song ngữ vẫn nằm gọn trong 1 ô, đúng hàng đúng cột; ô gộp trên web cũng được dựng lại y như cũ.",
                 "Thêm 'Hoàn tác thay thế Excel gần nhất' ở menu khay hệ thống (Excel không cho Ctrl+Z với thay đổi ghi trực tiếp).",
                 "Vùng chọn có hàng bị lọc/ẩn (số hàng copy khác vùng chọn) thì tự quay về cách dán thường để không ghi lệch ô."
             }),
