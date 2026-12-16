@@ -29,6 +29,7 @@ public static class AppInfo
             new[]
             {
                 "Khi bấm Ghim (📌 / Alt+P), cửa sổ dịch đứng yên đúng chỗ và giữ nguyên độ rộng; bôi đen đoạn khác rồi bấm phím tắt dịch (vd Ctrl+Q) thì chỉ nội dung được cập nhật, không nhảy theo con trỏ và không cướp focus khỏi tài liệu đang đọc.",
+                "Phím tắt mặc định cho lần cài đầu tiên: Ctrl+C+C (đúp, 150 ms), Ctrl+M dịch nhanh, Ctrl+N dịch & thay thế, Alt+M chụp OCR, Alt+W viết lại. Máy đã có cài đặt cũ giữ nguyên phím tắt đang dùng.",
                 "Khi đang ghim vẫn hiện icon dịch nhanh lúc bôi đen; cửa sổ tự giới hạn chiều cao để không tràn khỏi màn hình. Bỏ ghim thì mọi thứ trở lại như cũ."
             }),
         new ChangelogEntry(
@@ -57,7 +58,7 @@ public static class AppInfo
             "Thêm Claude API, thứ tự ưu tiên nguồn dịch và chế độ Song ngữ",
             new[]
             {
-                "Thêm chế độ 'Theo thứ tự ưu tiên': chọn Ưu tiên 1–4 (Claude, Gemini, OpenAI, Google, Bing); nguồn nào lỗi, quá thời gian hoặc chưa có key sẽ tự chuyển sang nguồn kế tiếp, Google luôn làm dự phòng cuối. Nút '★ Ưu tiên' trên Popup hiện nguồn thực tế đã dùng (Alt+0).",
+                "Thêm chế độ 'Theo thứ tự ưu tiên': chọn Ưu tiên 1–4 (Claude, Gemini, OpenAI, Google, Bing); nguồn nào lỗi, quá thời gian hoặc chưa có key sẽ tự chuyển sang nguồn kế tiếp, Google luôn làm dự phòng cuối. Nút '★ Ưu tiên' trên Popup hiện nguồn thực tế đã dùng (Ctrl+0).",
                 "Thêm ô Song ngữ trên Popup (Tắt / EN/VI / VI/EN): mỗi đoạn hiện 2 ngôn ngữ, ngôn ngữ đứng trước nằm trên; Sao chép / Thay thế lấy luôn bản song ngữ.",
                 "Thêm ô nhập Claude API Key (mã hóa DPAPI, hỗ trợ biến môi trường ANTHROPIC_API_KEY), chọn model claude-haiku-5-5 / claude-sonnet-5-5 / claude-opus-5-5 và nút Kiểm tra kết nối.",
                 "Claude dùng được cho Dịch (nút AI), Viết lại câu (Alt+W), AI Vision OCR (Alt+Q) và Lớp dịch thứ 2; tự thử model dự phòng khi model bị gỡ hoặc quá tải (404/429/529)."

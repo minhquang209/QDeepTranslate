@@ -5,12 +5,12 @@ public sealed class AppSettings
     // Primary trigger: Ctrl+C+C by default
     public bool EnableDoubleCtrlC { get; set; } = true;
     public string DoubleTapHotkey { get; set; } = "Ctrl+C+C";
-    public int DoubleCtrlCThresholdMs { get; set; } = 450;
+    public int DoubleCtrlCThresholdMs { get; set; } = 150;
 
     // Customizable standard hotkeys
-    public string TranslateHotkey { get; set; } = "Ctrl+Q";
-    public string ReplaceHotkey { get; set; } = "Ctrl+Shift+Q";
-    public string OcrHotkey { get; set; } = "Alt+Q";
+    public string TranslateHotkey { get; set; } = "Ctrl+M";
+    public string ReplaceHotkey { get; set; } = "Ctrl+N";
+    public string OcrHotkey { get; set; } = "Alt+M";
     public string RewriteHotkey { get; set; } = "Alt+W";
 
     // Write / Rewrite defaults

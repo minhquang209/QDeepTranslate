@@ -20,7 +20,7 @@ public sealed class GlobalHookService : IDisposable
     private HotkeySpec _ocrSpec = new(false, true, false, 0x51, false);
     private HotkeySpec _rewriteSpec = new(false, true, false, 0x57, false);
     private bool _enableDoubleTap = true;
-    private int _doubleTapThresholdMs = 450;
+    private int _doubleTapThresholdMs = 150;
     private bool _enableMouseSelectionIcon = true;
     private HashSet<string> _excludedProcesses = new(StringComparer.OrdinalIgnoreCase);
 

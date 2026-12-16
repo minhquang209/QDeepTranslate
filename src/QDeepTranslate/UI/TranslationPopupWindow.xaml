@@ -203,7 +203,7 @@
                     <DockPanel LastChildFill="False">
                         <!-- Engine Pills -->
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Button x:Name="BtnPriority" Content="Ưu tiên" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Priority" ToolTip="Dịch theo thứ tự ưu tiên trong Cài đặt, tự chuyển nguồn kế tiếp khi lỗi (Alt+0)"/>
+                            <Button x:Name="BtnPriority" Content="Ưu tiên" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Priority" ToolTip="Dịch theo thứ tự ưu tiên trong Cài đặt, tự chuyển nguồn kế tiếp khi lỗi (Ctrl+0)"/>
                             <Button x:Name="BtnGoogle" Content="Google" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Google"/>
                             <Button x:Name="BtnBing" Content="Bing" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="Bing"/>
                             <Button x:Name="BtnAI" Content="AI" Style="{StaticResource PillBtnStyle}" Click="EngineBtn_Click" Tag="AI"/>

@@ -259,7 +259,7 @@
                         <TextBox x:Name="TxtAutoHideMs" Width="100" Height="24" VerticalContentAlignment="Center"/>
                     </StackPanel>
 
-                    <TextBlock Text="Mẹo: Nhấp vào ô phím tắt và bấm tổ hợp phím mới (vd: Ctrl+Q), hoặc gõ trực tiếp dạng Ctrl+C+C."
+                    <TextBlock Text="Mẹo: Nhấp vào ô phím tắt và bấm tổ hợp phím mới (vd: Ctrl+M), hoặc gõ trực tiếp dạng Ctrl+C+C."
                                FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,12,0,0"/>
                 </StackPanel>
             </TabItem>
@@ -645,7 +645,7 @@
                     <Border Grid.Row="1" Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                         <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" LineHeight="16">
                             <Run Text="Phím tắt nhanh: " FontWeight="SemiBold"/>
-                            <Run Text="Ctrl+C+C (Dịch nhanh) · Alt+W (Viết lại) · Alt+Q (Chụp OCR) · Ctrl+Shift+Q (Thay thế tại chỗ) · Ctrl+1..4 (Đổi nguồn) · Ctrl+Alt+C/Enter (Lớp 2) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
+                            <Run Text="Ctrl+C+C / Ctrl+M (Dịch nhanh) · Alt+W (Viết lại) · Alt+M (Chụp OCR) · Ctrl+N (Thay thế tại chỗ) · Ctrl+0..4 (Đổi nguồn) · Alt+P (Ghim) · Ctrl+Alt+C/Enter (Lớp 2) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
                         </TextBlock>
                     </Border>
 

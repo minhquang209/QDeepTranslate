@@ -407,7 +407,7 @@ public partial class SettingsWindow : Window
             !HotkeySpec.TryParse(TxtOcrHotkey.Text, out _) ||
             !HotkeySpec.TryParse(TxtRewriteHotkey.Text, out _))
         {
-            System.Windows.MessageBox.Show("Một trong các phím tắt không hợp lệ (ví dụ: Ctrl+Q, Alt+Q, Alt+W).", "QDeepTranslate");
+            System.Windows.MessageBox.Show("Một trong các phím tắt không hợp lệ (ví dụ: Ctrl+M, Alt+M, Alt+W).", "QDeepTranslate");
             return;
         }
 

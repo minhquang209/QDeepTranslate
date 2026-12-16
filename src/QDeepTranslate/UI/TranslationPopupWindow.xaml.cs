@@ -1110,7 +1110,7 @@ public partial class TranslationPopupWindow : Window
                               (res.Success && shortName.Length > 0
                                   ? $"\nĐã dùng: {shortName}{(res.UsedFallback ? " (dự phòng)" : string.Empty)}"
                                   : string.Empty) +
-                              "\n(Alt+0)";
+                              "\n(Ctrl+0)";
     }
 
     private async void CmbBilingual_SelectionChanged(object sender, SelectionChangedEventArgs e)
