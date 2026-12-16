@@ -320,10 +320,13 @@ public partial class App : Wpf.Application
             }
 
             string output;
+            string? html = null;
             if (fromSheet && SpreadsheetOutput.HasCells(res))
             {
-                // Excel: every value (bilingual or not) goes back into its own cell
+                // Spreadsheet (Excel / Google Sheets / Excel for the web): every value goes back into its own cell;
+                // the HTML table keeps line breaks inside the cell in web spreadsheets.
                 output = SpreadsheetOutput.BuildClipboard(res, s.BilingualMode);
+                html = SpreadsheetOutput.BuildClipboardHtml(res, s.BilingualMode);
             }
             else
             {
@@ -331,7 +334,7 @@ public partial class App : Wpf.Application
                     text, res.TranslatedText, LanguageDetector.Detect(text), res.TargetLanguage, s.BilingualMode);
                 output = BilingualFormatter.ApplyLayout(formatted, s.CopyLayout);
             }
-            await _clipboard.ReplaceSelectionAsync(output);
+            await _clipboard.ReplaceSelectionAsync(output, html);
         }
         else if (_popup != null)
         {

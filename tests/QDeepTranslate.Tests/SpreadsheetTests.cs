@@ -41,6 +41,32 @@ public sealed class SpreadsheetTests
     }
 
     [Fact]
+    public void ClipboardHtml_UsesBrInsideCell_AndValidOffsets()
+    {
+        var res = new TranslationResult
+        {
+            Success = true,
+            TargetLanguage = "vi",
+            SourceCells = new[] { new[] { "Requirement" } },
+            TranslatedCells = new[] { new[] { "Yêu cầu" } }
+        };
+        string cf = SpreadsheetOutput.BuildClipboardHtml(res, "EN/VI");
+        var bytes = System.Text.Encoding.UTF8.GetBytes(cf);
+        int Get(string key) => int.Parse(cf.Substring(cf.IndexOf(key + ":") + key.Length + 1, 10));
+        string fragment = System.Text.Encoding.UTF8.GetString(bytes, Get("StartFragment"), Get("EndFragment") - Get("StartFragment"));
+        Assert.StartsWith("<table><tr><td", fragment);
+        Assert.Contains("Requirement<br", fragment);
+        Assert.Equal(bytes.Length, Get("EndHTML"));
+    }
+
+    [Fact]
+    public void DetectsGoogleSheetsHtml_ButNotOrdinaryHtml()
+    {
+        Assert.True(SpreadsheetText.LooksLikeSpreadsheetHtml("<google-sheets-html-origin><table><tr><td>x</td></tr></table>"));
+        Assert.False(SpreadsheetText.LooksLikeSpreadsheetHtml("<p>hello</p>"));
+    }
+
+    [Fact]
     public void BuildClipboard_Bilingual_KeepsEachPairInsideItsCell()
     {
         var res = new TranslationResult

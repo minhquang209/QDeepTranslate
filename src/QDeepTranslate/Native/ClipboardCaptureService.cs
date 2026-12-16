@@ -38,9 +38,43 @@ public sealed class ClipboardCaptureService
     {
         try
         {
-            return Wpf.Clipboard.ContainsData("XML Spreadsheet") ||
-                   Wpf.Clipboard.ContainsData("Biff12") ||
-                   Wpf.Clipboard.ContainsData("Biff8");
+            if (Wpf.Clipboard.ContainsData("XML Spreadsheet") ||
+                Wpf.Clipboard.ContainsData("Biff12") ||
+                Wpf.Clipboard.ContainsData("Biff8"))
+                return true;
+
+            // Web spreadsheets (Google Sheets, Excel for the web in SharePoint/OneDrive) copy an HTML table
+            if (Wpf.Clipboard.ContainsData(Wpf.DataFormats.Html) &&
+                Wpf.Clipboard.GetData(Wpf.DataFormats.Html) is string html)
+            {
+                if (QDeepTranslate.Services.SpreadsheetText.LooksLikeSpreadsheetHtml(html))
+                    return true;
+                // Any table cells copied from a browser (e.g. Excel for the web without a known marker)
+                if (html.IndexOf("<td", StringComparison.OrdinalIgnoreCase) >= 0 && IsBrowserForeground())
+                    return true;
+            }
+        }
+        catch
+        {
+        }
+        return false;
+    }
+
+    private static readonly HashSet<string> BrowserProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "browser" /* Cốc Cốc */, "coccoc", "iexplore"
+    };
+
+    private static bool IsBrowserForeground()
+    {
+        try
+        {
+            var hwnd = Win32Api.GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return false;
+            Win32Api.GetWindowThreadProcessId(hwnd, out uint pid);
+            if (pid == 0) return false;
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return BrowserProcesses.Contains(p.ProcessName);
         }
         catch
         {
@@ -130,6 +164,56 @@ public sealed class ClipboardCaptureService
     {
         CancelPendingRestore();
         return await SetClipboardTextInternalAsync(text);
+    }
+
+    /// <summary>Puts plain text plus an HTML version (CF_HTML) on the clipboard — used for spreadsheet cells.</summary>
+    public async Task<bool> SetClipboardTextAndHtmlAsync(string text, string cfHtml)
+    {
+        CancelPendingRestore();
+        return await SetClipboardTextAndHtmlInternalAsync(text, cfHtml);
+    }
+
+    /// <summary>Replaces the selection with text + HTML (spreadsheets read the HTML table, keeping line breaks in cells).</summary>
+    public async Task<bool> ReplaceSelectionAsync(string text, string? cfHtml)
+    {
+        if (string.IsNullOrEmpty(cfHtml)) return await ReplaceSelectionAsync(text);
+        if (string.IsNullOrEmpty(text)) return false;
+
+        CancelPendingRestore();
+        var backup = await CaptureSnapshotAsync();
+
+        bool copied = await SetClipboardTextAndHtmlInternalAsync(text, cfHtml);
+        if (!copied) return false;
+
+        await Task.Delay(35);
+        SendCtrlKeyCombo(VkV);
+        await Task.Delay(400); // web apps read the clipboard asynchronously — give them time before restoring
+
+        if (backup != null && backup.HasContent)
+            ScheduleRestoreSnapshot(backup);
+
+        return true;
+    }
+
+    private static async Task<bool> SetClipboardTextAndHtmlInternalAsync(string text, string cfHtml)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            try
+            {
+                var data = new Wpf.DataObject();
+                data.SetData(Wpf.DataFormats.UnicodeText, text);
+                data.SetData(Wpf.DataFormats.Text, text);
+                data.SetData(Wpf.DataFormats.Html, cfHtml);
+                Wpf.Clipboard.SetDataObject(data, true);
+                return true;
+            }
+            catch (COMException)
+            {
+                await Task.Delay(25);
+            }
+        }
+        return false;
     }
 
     private void CancelPendingRestore()

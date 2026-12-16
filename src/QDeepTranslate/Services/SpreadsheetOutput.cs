@@ -56,27 +56,41 @@ public static class SpreadsheetOutput
         return string.Join(sep, Values(res, mode).Select(v => v.Value).Where(v => !string.IsNullOrWhiteSpace(v)));
     }
 
-    /// <summary>Clipboard text for Excel: same rows/columns as the selection, each value kept in its cell.</summary>
-    public static string BuildClipboard(TranslationResult res, string? mode)
+    /// <summary>Cell values in the same rows/columns as the selection.</summary>
+    public static string[][] BuildGrid(TranslationResult res, string? mode)
     {
         var src = res.SourceCells!;
-        var grid = src.Select(r => new string[r.Count]).ToArray();
+        var grid = src.Select(r => Enumerable.Repeat(string.Empty, r.Count).ToArray()).ToArray();
         foreach (var (row, col, value) in Values(res, mode))
             grid[row][col] = value;
-        return SpreadsheetText.Build(grid);
+        return grid;
     }
 
+    /// <summary>Clipboard text for Excel: same rows/columns as the selection, each value kept in its cell.</summary>
+    public static string BuildClipboard(TranslationResult res, string? mode) =>
+        SpreadsheetText.Build(BuildGrid(res, mode));
+
+    /// <summary>Same grid as an HTML table (CF_HTML) — what web spreadsheets need to keep line breaks inside a cell.</summary>
+    public static string BuildClipboardHtml(TranslationResult res, string? mode) =>
+        SpreadsheetText.ToClipboardHtml(SpreadsheetText.BuildHtmlTable(BuildGrid(res, mode)));
+
     /// <summary>Layer 1 and Layer 2 together in each cell (Layer 2 on the line below).</summary>
-    public static string BuildClipboardBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2)
+    public static string BuildClipboardBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2) =>
+        SpreadsheetText.Build(BuildGridBoth(layer1, mode1, layer2, mode2));
+
+    public static string BuildClipboardBothHtml(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2) =>
+        SpreadsheetText.ToClipboardHtml(SpreadsheetText.BuildHtmlTable(BuildGridBoth(layer1, mode1, layer2, mode2)));
+
+    private static string[][] BuildGridBoth(TranslationResult layer1, string? mode1, TranslationResult layer2, string? mode2)
     {
         var src = layer1.SourceCells!;
-        var grid = src.Select(r => new string[r.Count]).ToArray();
+        var grid = src.Select(r => Enumerable.Repeat(string.Empty, r.Count).ToArray()).ToArray();
         var v2 = Values(layer2, mode2).ToDictionary(v => (v.Row, v.Col), v => v.Value);
         foreach (var (row, col, value) in Values(layer1, mode1))
         {
             string second = v2.TryGetValue((row, col), out var s2) ? s2 : string.Empty;
             grid[row][col] = string.IsNullOrWhiteSpace(second) ? value : value + "\n" + second;
         }
-        return SpreadsheetText.Build(grid);
+        return grid;
     }
 }

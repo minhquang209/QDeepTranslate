@@ -1324,22 +1324,42 @@ public partial class TranslationPopupWindow : Window
     private bool Layer1HasCells => !_isWriteMode && _lastResultSuccess && SpreadsheetOutput.HasCells(_lastLayer1Result);
     private bool Layer2HasCells => _lastLayer2Success && SpreadsheetOutput.HasCells(_lastLayer2Result);
 
+    // Spreadsheet text → its HTML-table twin, so copy/paste into Google Sheets / Excel for the web keeps cells intact.
+    private readonly Dictionary<string, string> _htmlTwin = new();
+
+    private string WithHtmlTwin(string text, string html)
+    {
+        if (_htmlTwin.Count > 8) _htmlTwin.Clear();
+        _htmlTwin[text] = html;
+        return text;
+    }
+
+    private string? HtmlTwinFor(string text) => _htmlTwin.TryGetValue(text, out var html) ? html : null;
+
     private string GetLayer1CopyableText(string? layout = null) =>
         Layer1HasCells
-            ? SpreadsheetOutput.BuildClipboard(_lastLayer1Result!, _settings.Current.BilingualMode)
+            ? WithHtmlTwin(
+                SpreadsheetOutput.BuildClipboard(_lastLayer1Result!, _settings.Current.BilingualMode),
+                SpreadsheetOutput.BuildClipboardHtml(_lastLayer1Result!, _settings.Current.BilingualMode))
             : BilingualFormatter.ApplyLayout(GetLayer1RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetLayer2CopyableText(string? layout = null) =>
         Layer2HasCells
-            ? SpreadsheetOutput.BuildClipboard(_lastLayer2Result!, _settings.Current.BilingualModeLayer2)
+            ? WithHtmlTwin(
+                SpreadsheetOutput.BuildClipboard(_lastLayer2Result!, _settings.Current.BilingualModeLayer2),
+                SpreadsheetOutput.BuildClipboardHtml(_lastLayer2Result!, _settings.Current.BilingualModeLayer2))
             : BilingualFormatter.ApplyLayout(GetLayer2RawText(), layout ?? _settings.Current.CopyLayout);
 
     private string GetBothLayersCopyableText(string? layout = null)
     {
         if (Layer1HasCells && Layer2HasCells)
-            return SpreadsheetOutput.BuildClipboardBoth(
-                _lastLayer1Result!, _settings.Current.BilingualMode,
-                _lastLayer2Result!, _settings.Current.BilingualModeLayer2);
+            return WithHtmlTwin(
+                SpreadsheetOutput.BuildClipboardBoth(
+                    _lastLayer1Result!, _settings.Current.BilingualMode,
+                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2),
+                SpreadsheetOutput.BuildClipboardBothHtml(
+                    _lastLayer1Result!, _settings.Current.BilingualMode,
+                    _lastLayer2Result!, _settings.Current.BilingualModeLayer2));
 
         string t1 = GetLayer1RawText();
         string t2 = GetLayer2RawText();
@@ -1412,7 +1432,9 @@ public partial class TranslationPopupWindow : Window
         if (string.IsNullOrWhiteSpace(text) || text.StartsWith("⚠"))
             return;
 
-        await _clipboard.SetClipboardTextAsync(text);
+        string? html = HtmlTwinFor(text);
+        if (html != null) await _clipboard.SetClipboardTextAndHtmlAsync(text, html);
+        else await _clipboard.SetClipboardTextAsync(text);
         btn.Content = "✓";
         await Task.Delay(900);
         btn.Content = restoreGlyph;
@@ -1425,7 +1447,7 @@ public partial class TranslationPopupWindow : Window
         bool keepPinned = _isPinned;
         Hide(); // gives focus back to the document so the paste lands there
         await Task.Delay(80);
-        await _clipboard.ReplaceSelectionAsync(text);
+        await _clipboard.ReplaceSelectionAsync(text, HtmlTwinFor(text));
 
         if (keepPinned)
         {
