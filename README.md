@@ -8,7 +8,7 @@
   - `Ctrl + C + C` *(mặc định)*: Dịch nhanh đoạn văn bản vừa copy ngay cạnh con trỏ.
   - **Bôi đen chuột:** Hiện icon kính lúp nhỏ cạnh con trỏ (không cướp focus của AutoCAD / Excel / PDF).
   - `Ctrl + M`: Tự copy đoạn đang chọn và dịch nhanh.
-  - `Ctrl + N`: Dịch và dán thay thế trực tiếp tại chỗ.
+  - `Ctrl + Shift + M`: Dịch và dán thay thế trực tiếp tại chỗ.
   - `Alt + W`: Viết lại câu chuẩn văn phong (4 chế độ: *Chuẩn hóa / Email CĐT / Kỹ thuật / Trao đổi* + tô màu Diff thêm/bớt tự động + tự hợp nhất câu pha Anh–Việt).
   - `Alt + M`: Chụp vùng màn hình OCR 2 chế độ (*Windows OCR* offline EN/JA + tự chuyển *AI Vision OCR* cho tiếng Việt/bản vẽ CAD).
 - **Co giãn khung dịch thông minh:** Kéo viền phải, viền dưới hoặc góc dưới-phải; chữ tự phóng êm theo độ rộng; giữ `Ctrl + Lăn chuột` để đổi cỡ chữ; nhấp đúp thanh tiêu đề để đặt lại mặc định.

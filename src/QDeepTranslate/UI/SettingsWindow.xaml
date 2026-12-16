@@ -645,7 +645,7 @@
                     <Border Grid.Row="1" Background="{DynamicResource SubCardBg}" BorderBrush="{DynamicResource SubBorderClr}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
                         <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" LineHeight="16">
                             <Run Text="Phím tắt nhanh: " FontWeight="SemiBold"/>
-                            <Run Text="Ctrl+C+C / Ctrl+M (Dịch nhanh) · Alt+W (Viết lại) · Alt+M (Chụp OCR) · Ctrl+N (Thay thế tại chỗ) · Ctrl+0..4 (Đổi nguồn) · Alt+P (Ghim) · Ctrl+Alt+C/Enter (Lớp 2) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
+                            <Run Text="Ctrl+C+C / Ctrl+M (Dịch nhanh) · Alt+W (Viết lại) · Alt+M (Chụp OCR) · Ctrl+Shift+M (Thay thế tại chỗ) · Ctrl+0..4 (Đổi nguồn) · Alt+P (Ghim) · Ctrl+Alt+C/Enter (Lớp 2) · Ctrl+Cuộn (Đổi cỡ chữ)"/>
                         </TextBlock>
                     </Border>
 

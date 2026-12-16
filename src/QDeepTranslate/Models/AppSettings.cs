@@ -9,7 +9,7 @@ public sealed class AppSettings
 
     // Customizable standard hotkeys
     public string TranslateHotkey { get; set; } = "Ctrl+M";
-    public string ReplaceHotkey { get; set; } = "Ctrl+N";
+    public string ReplaceHotkey { get; set; } = "Ctrl+Shift+M";
     public string OcrHotkey { get; set; } = "Alt+M";
     public string RewriteHotkey { get; set; } = "Alt+W";
 
